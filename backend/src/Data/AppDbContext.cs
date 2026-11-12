@@ -11,6 +11,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Listing> Listings => Set<Listing>();
     public DbSet<ListingImage> ListingImages => Set<ListingImage>();
     public DbSet<Transfer> Transfers => Set<Transfer>();
+    public DbSet<ChatThread> ChatThreads => Set<ChatThread>();
+    public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<Favorite> Favorites => Set<Favorite>();
+    public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<Complaint> Complaints => Set<Complaint>();
+    public DbSet<Article> Articles => Set<Article>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -119,6 +125,55 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .WithMany()
                 .HasForeignKey(t => t.ExchangePointId)
                 .OnDelete(DeleteBehavior.SetNull);
+        });
+        
+        // ChatThread
+        modelBuilder.Entity<ChatThread>(e =>
+        {
+            e.HasKey(t => t.Id);
+            e.HasOne(t => t.Buyer).WithMany().HasForeignKey(t => t.BuyerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(t => t.Seller).WithMany().HasForeignKey(t => t.SellerId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(t => t.Listing).WithMany().HasForeignKey(t => t.ListingId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ChatMessage
+        modelBuilder.Entity<ChatMessage>(e =>
+        {
+            e.HasKey(m => m.Id);
+            e.HasOne(m => m.Thread).WithMany(t => t.Messages).HasForeignKey(m => m.ThreadId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(m => m.Sender).WithMany().HasForeignKey(m => m.SenderId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Favorite (составной первичный ключ)
+        modelBuilder.Entity<Favorite>(e =>
+        {
+            e.HasKey(f => new { f.UserId, f.EntityType, f.EntityId });
+            e.HasOne(f => f.User).WithMany().HasForeignKey(f => f.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Review
+        modelBuilder.Entity<Review>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.HasIndex(r => r.TransferId).IsUnique(); // Один отзыв на одну сделку
+            e.HasOne(r => r.Author).WithMany().HasForeignKey(r => r.AuthorId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(r => r.TargetUser).WithMany().HasForeignKey(r => r.TargetUserId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(r => r.Transfer).WithMany().HasForeignKey(r => r.TransferId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Complaint
+        modelBuilder.Entity<Complaint>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.HasOne(c => c.Reporter).WithMany().HasForeignKey(c => c.ReporterId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(c => c.Listing).WithMany().HasForeignKey(c => c.ListingId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // Article
+        modelBuilder.Entity<Article>(e =>
+        {
+            e.HasKey(a => a.Id);
+            e.HasIndex(a => a.Slug).IsUnique();
         });
     }
 }

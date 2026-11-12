@@ -1,6 +1,10 @@
-﻿using kind_closet.Models.Enums;
+﻿namespace kind_closet.Models.DTOs;
 
-namespace kind_closet.Models.DTOs;
-
-// Media (MinIO)
-public record UploadedMediaDto(string OriginalObjectKey, string ThumbnailObjectKey, string PreviewUrl, long FileSize, string FileHash);
+// Адаптировано под S3/SeaweedFS и модель ListingImage
+public record UploadedMediaDto(
+    string OriginalObjectKey, 
+    string ThumbnailObjectKey, 
+    string OriginalUrl, 
+    string ThumbnailUrl, 
+    long FileSize, 
+    string FileHash);
