@@ -10,6 +10,7 @@
 
     <ItemGroup>
         <!-- База данных: PostgreSQL и EF Core -->
+        <PackageReference Include="AWSSDK.S3" Version="4.1.0" />
         <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.4" />
         <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.8">
             <PrivateAssets>all</PrivateAssets>

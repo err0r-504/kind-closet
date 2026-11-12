@@ -4,6 +4,10 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "kind-closet", "src\kind-closet.csproj", "{B8A88CD2-2B3E-4B07-9E49-5DC1966C239E}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{AE421224-6F79-4C9F-BD68-EBA09F6C850E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "kind-closet.tests", "tests\kind-closet.tests\kind-closet.tests.csproj", "{BCD3A618-20EF-476A-89B0-9DD15DC032EF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -14,8 +18,15 @@ Global
 		{B8A88CD2-2B3E-4B07-9E49-5DC1966C239E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B8A88CD2-2B3E-4B07-9E49-5DC1966C239E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B8A88CD2-2B3E-4B07-9E49-5DC1966C239E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BCD3A618-20EF-476A-89B0-9DD15DC032EF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BCD3A618-20EF-476A-89B0-9DD15DC032EF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BCD3A618-20EF-476A-89B0-9DD15DC032EF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BCD3A618-20EF-476A-89B0-9DD15DC032EF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{BCD3A618-20EF-476A-89B0-9DD15DC032EF} = {AE421224-6F79-4C9F-BD68-EBA09F6C850E}
 	EndGlobalSection
 EndGlobal
