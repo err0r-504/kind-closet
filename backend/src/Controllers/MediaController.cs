@@ -15,12 +15,9 @@ public class MediaController : ControllerBase
 {
     [HttpPost("upload")]
     [RequestSizeLimit(50_000_000)]
-    public async Task<ActionResult<List<UploadedMediaDto>>> UploadImages(
-        [FromForm] List<IFormFile> files,
-        CancellationToken ct)
+    public ActionResult<List<UploadedMediaDto>> UploadImages([FromForm] List<IFormFile> files)
     {
-        if (files.Count is < 1 or > 10)
-            return BadRequest("Допускается загрузка до 10 изображений за раз.");
+        if (files.Count is < 1 or > 10) return BadRequest("Допускается загрузка до 10 изображений.");
 
         var result = new List<UploadedMediaDto>();
         foreach (var file in files)
@@ -29,10 +26,16 @@ public class MediaController : ControllerBase
             var originalKey = $"listings/originals/{imageId}.webp";
             var thumbKey = $"listings/thumbs/{imageId}_thumb.webp";
 
-            // TODO: Сжатие и генерация превью через ImageSharp + отправка в MinIO бакет good-wardrobe-images
-            result.Add(new UploadedMediaDto(originalKey, thumbKey, $"/media/{thumbKey}", file.Length, "sha256-hash"));
+            // Заполняем все 6 полей, требуемых новым DTO
+            result.Add(new UploadedMediaDto(
+                originalKey, 
+                thumbKey, 
+                $"/media/{originalKey}", 
+                $"/media/{thumbKey}", 
+                file.Length, 
+                "mocked-sha256-hash" 
+            ));
         }
-
         return Ok(result);
     }
 }

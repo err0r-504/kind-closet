@@ -16,29 +16,33 @@ public class AuthController(AppDbContext db, IJwtTokenService jwtService) : Cont
     [HttpPost("register")]
     public async Task<ActionResult<AuthTokensResponse>> Register([FromBody] RegisterRequest request, CancellationToken ct)
     {
-        // Проверяем, свободен ли Email
-        var emailExists = await db.Users.AnyAsync(u => u.Email == request.Email, ct);
-        if (emailExists)
-            return Conflict("Пользователь с таким Email уже существует.");
+        var input = request.EmailOrPhone.Trim().ToLower();
+        var isEmail = input.Contains('@');
 
-        // Создаем пользователя
+        string? email = isEmail ? input : null;
+        string? phone = !isEmail ? new string(input.Where(c => char.IsDigit(c) || c == '+').ToArray()) : null;
+
+        var userExists = await db.Users.AnyAsync(u => 
+            (isEmail && u.Email == input) || (!isEmail && u.Phone == phone), ct);
+        
+        if (userExists) return Conflict("Пользователь уже существует.");
+
         var user = new User
         {
-            Email = request.Email,
+            Email = email,
+            Phone = phone,
             Name = request.Name,
             City = request.City,
-            PasswordHash = BCrypt.Net.BCrypt.EnhancedHashPassword(request.Password) // Надежное хэширование
+            PasswordHash = BCrypt.Net.BCrypt.EnhancedHashPassword(request.Password)
         };
 
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
 
-        // Генерируем токены
         var accessToken = jwtService.GenerateAccessToken(user);
         var refreshToken = jwtService.GenerateRefreshToken();
 
-        // TODO: Сохранить refreshToken в Redis или таблицу RefreshTokens
-
+        // TODO: Сохранить refreshToken в Redis или таблицу RefreshTokens для ротации
         return Ok(new AuthTokensResponse(accessToken, refreshToken, DateTime.UtcNow.AddMinutes(60)));
     }
 
@@ -55,7 +59,6 @@ public class AuthController(AppDbContext db, IJwtTokenService jwtService) : Cont
         }
         else
         {
-            // Нормализация телефона: оставляем только цифры (и опционально + в начале)
             var normalizedPhone = new string(input.Where(c => char.IsDigit(c) || c == '+').ToArray());
             user = await db.Users.FirstOrDefaultAsync(u => u.Phone == normalizedPhone, ct);
         }
@@ -66,6 +69,7 @@ public class AuthController(AppDbContext db, IJwtTokenService jwtService) : Cont
         var accessToken = jwtService.GenerateAccessToken(user);
         var refreshToken = jwtService.GenerateRefreshToken();
 
+        // TODO: Сохранить refreshToken в Redis или таблицу RefreshTokens для ротации
         return Ok(new AuthTokensResponse(accessToken, refreshToken, DateTime.UtcNow.AddMinutes(60)));
     }
     
@@ -91,11 +95,9 @@ public class AuthController(AppDbContext db, IJwtTokenService jwtService) : Cont
 
     [Authorize]
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest request, CancellationToken ct)
+    public IActionResult Logout([FromBody] RefreshTokenRequest request)
     {
         // TODO: Удаление Refresh-токена из Redis для принудительного разлогина
         return NoContent();
     }
-    
-    
 }

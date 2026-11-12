@@ -1,6 +1,8 @@
-﻿using kind_closet.Data;
+﻿using System.Security.Claims;
+using kind_closet.Data;
 using kind_closet.Models.DTOs;
 using kind_closet.Models.Enums;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -56,9 +58,47 @@ public class ExchangePointsController(AppDbContext db) : ControllerBase
             l.CreatedAt)).ToList();
 
         return Ok(new ExchangePointDetailsDto(
-            point.Id, point.Title, point.City, point.Address,
+            point.Id, point.OrganizerId, point.Title, point.City, point.Address,
             point.Latitude, point.Longitude, point.WorkingHoursJson, point.ContactsJson,
             point.SupportedFormats, point.AcceptedCategoryIds, point.Status,
             point.IsPartner, activeListings));
     }
+    
+    [HttpPatch("{id:guid}")]
+    [Authorize(Roles = "Organizer")]
+    public async Task<IActionResult> UpdatePoint([FromRoute] Guid id, [FromBody] UpdatePointRequest request, CancellationToken ct)
+    {
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var point = await db.ExchangePoints.FirstOrDefaultAsync(p => p.Id == id, ct);
+        
+        if (point == null) return NotFound();
+        if (point.OrganizerId != userId) return Forbid();
+
+        point.Title = request.Title ?? point.Title;
+        point.WorkingHoursJson = request.WorkingHoursJson ?? point.WorkingHoursJson;
+        
+        await db.SaveChangesAsync(ct);
+        return Ok(point);
+    }
+
+    [HttpPost("{id:guid}/inventory/accept")]
+    [Authorize(Roles = "Organizer,Volunteer")]
+    public async Task<IActionResult> AcceptInventory([FromRoute] Guid id, [FromBody] InventoryOperationRequest request, CancellationToken ct)
+    {
+        var operatorId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        // TODO: Логика добавления записи в PointInventoryOperations с OperationType = Received
+        return Ok(new { Message = "Партия вещей успешно принята." });
+    }
+
+    [HttpPost("{id:guid}/inventory/issue")]
+    [Authorize(Roles = "Organizer,Volunteer")]
+    public async Task<IActionResult> IssueInventory([FromRoute] Guid id, [FromBody] InventoryOperationRequest request, CancellationToken ct)
+    {
+        var operatorId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        // TODO: Логика добавления записи в PointInventoryOperations с OperationType = Issued
+        return Ok(new { Message = "Вещи выданы." });
+    }
 }
+
+public record UpdatePointRequest(string? Title, string? WorkingHoursJson);
+public record InventoryOperationRequest(int CategoryId, decimal WeightKg, int ItemsCount, Guid? ClientUserId);

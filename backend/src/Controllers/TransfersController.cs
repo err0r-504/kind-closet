@@ -119,9 +119,34 @@ public class TransfersController(AppDbContext db) : ControllerBase
         await db.SaveChangesAsync(ct);
         return Ok(MapToDto(transfer));
     }
+    
+    [HttpGet("api/v1/transfers/{id:guid}")]
+    [Authorize]
+    public async Task<IActionResult> GetTransfer([FromRoute] Guid id, CancellationToken ct)
+    {
+        var transfer = await db.Transfers.Include(t => t.Listing).FirstOrDefaultAsync(t => t.Id == id, ct);
+        return transfer != null ? Ok(transfer) : NotFound();
+    }
+
+    [HttpPost("api/v1/transfers/{id:guid}/reviews")]
+    [Authorize]
+    public async Task<IActionResult> LeaveReview([FromRoute] Guid id, [FromBody] ReviewRequest request, CancellationToken ct)
+    {
+        var authorId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var transfer = await db.Transfers.FirstOrDefaultAsync(t => t.Id == id, ct);
+        if (transfer == null || transfer.Status != TransferStatus.Completed) return BadRequest("Невозможно оставить отзыв.");
+    
+        var targetUserId = transfer.GiverId == authorId ? transfer.ReceiverId : transfer.GiverId;
+        var review = new Review { Id = Guid.NewGuid(), TransferId = id, AuthorId = authorId, TargetUserId = targetUserId, Rating = request.Rating, Comment = request.Comment, CreatedAt = DateTime.UtcNow };
+    
+        db.Set<Review>().Add(review);
+        await db.SaveChangesAsync(ct);
+        return Ok();
+    }
+    public record ReviewRequest(int Rating, string Comment);
 
     private static TransferDto MapToDto(Transfer t) => new(
-        t.Id, t.ListingId, t.GiverId, t.ReceiverId, t.Status,
+        t.Id, t.ListingId, t.GiverId, t.ReceiverId, t.ExchangePointId, t.Status,
         t.GiverConfirmed, t.ReceiverConfirmed, t.AwardedPoints,
         t.CalculatedWeightKg, t.CalculatedCo2Kg, t.CreatedAt, t.CompletedAt);
 }
