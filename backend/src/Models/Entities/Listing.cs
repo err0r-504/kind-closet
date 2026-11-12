@@ -40,6 +40,8 @@ public class Listing
     public DateTime ExpiresAt { get; set; }
 
     public User Author { get; set; } = null!;
+    [MaxLength(1000)]
+    public string? ModerationComment { get; set; }
     public Category Category { get; set; } = null!;
     public ExchangePoint? ExchangePoint { get; set; }
     public ICollection<ListingImage> Images { get; set; } = new List<ListingImage>();

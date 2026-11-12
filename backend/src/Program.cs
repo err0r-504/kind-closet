@@ -1,7 +1,9 @@
 ﻿using System.Text;
 using kind_closet.Data;
+using kind_closet.Hubs;
 using kind_closet.Services.Interfaces;
 using kind_closet.Services.Implementations;
+using Amazon.S3;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -10,23 +12,41 @@ using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Контроллеры
+// Контроллеры
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 
-// 2. PostgreSQL + EF Core
+// PostgreSQL + EF Core
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
 
-// 3. Redis
+// Redis
 builder.Services.AddStackExchangeRedisCache(options =>
 {
     options.Configuration = builder.Configuration.GetConnectionString("Redis");
     options.InstanceName = "KindCloset_";
 });
 
-// 4. JWT Аутентификация
+// Настройка клиента AWS S3 для SeaweedFS
+var s3Config = builder.Configuration.GetSection("S3Storage");
+builder.Services.AddSingleton<IAmazonS3>(sp =>
+{
+    var config = new AmazonS3Config
+    {
+        ServiceURL = s3Config["ServiceURL"],
+        ForcePathStyle = s3Config.GetValue<bool>("ForcePathStyle") // Обязательно для SeaweedFS/LocalStack
+    };
+    return new AmazonS3Client(s3Config["AccessKey"], s3Config["SecretKey"], config);
+});
+
+// Регистрация нашего сервиса
+builder.Services.AddScoped<IImageService, ImageService>();
+
+// SignalR
+builder.Services.AddSignalR();
+
+// JWT Аутентификация
 // Регистрация сервисов
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 
@@ -112,6 +132,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("FrontendPolicy");
+app.MapHub<ChatHub>("/hubs/chat");
 
 app.UseAuthentication();
 app.UseAuthorization();
