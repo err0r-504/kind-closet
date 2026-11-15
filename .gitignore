@@ -1,25 +1,12 @@
-.DS_Store
-.DS_Store?
-._*
-Thumbs.db
-ehthumbs.db
-desktop.ini
-
-.idea/
-.vs/
-.vscode/
-!.vscode/extensions.json
-!.vscode/settings.json.example
-
-*.swp
-*.swo
-*~
-
+## Секреты и переменные окружения
 .env
+.env.local
+.env.*.local
 .env.*
 !.env.example
 !.env.*.example
-
+*.user
+*.suo
 secrets.json
 appsettings.*.local.json
 .sentryclirc
@@ -27,15 +14,49 @@ appsettings.*.local.json
 *.p12
 *.pem
 
+## JetBrains Rider / IntelliJ
+.idea/
+*.sln.iml
+_ReSharper*/
+
+## Visual Studio / VS Code
+.vscode/
+!.vscode/extensions.json
+!.vscode/settings.json.example
+.vs/
+*.userosscache
+*.sln.docstates
+
+## Сборка .NET (Бэкенд)
+**/[Bb]in/
+**/[Oo]bj/
+**/[Dd]ebug/
+**/[Rr]elease/
+*.trx
+*.publishsettings
+launchSettings.json.user
+
+## Node.js / Vite / React (Фронтенд)
+**/node_modules/
+**/dist/
+**/build/
+.npm
+.yarn/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.turbo/
+.nx/
+
+## Базы данных и файлы томов
+*.db
+*.sqlite
 *.log
 logs/
-*.tmp
-*.temp
-*.bak
-*.orig
-.cache/
-.aider*
-
+docker_data/
+postgres_data/
+redis_data/
+minio_data/
 /data/
 /volumes/
 /.pgdata/
@@ -44,9 +65,26 @@ logs/
 /kafka-data/
 /zookeeper-data/
 
+## Docker / Helm / архивы
 /docker-compose.override.yml
 /.helm/
 /*.tgz
 
-.turbo/
-.nx/
+## Временные и служебные файлы
+*.tmp
+*.temp
+*.bak
+*.orig
+.cache/
+.aider*
+*.swp
+*.swo
+*~
+
+## OS служебные файлы
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+desktop.ini
