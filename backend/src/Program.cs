@@ -132,6 +132,7 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
 builder.Services.AddSingleton<IRedisEventPublisher, RedisEventPublisher>();
 builder.Services.AddHostedService<ListingStatusSubscriberService>();
 builder.Services.AddScoped<ITransferService, TransferService>();
+builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 
 var app = builder.Build();
 

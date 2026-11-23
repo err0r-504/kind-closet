@@ -81,6 +81,8 @@
       - S3Storage__ServiceURL=http://s3:8333
       - S3Storage__AccessKey=${S3_ACCESS_KEY:-test-access-key}
       - S3Storage__SecretKey=${S3_SECRET_KEY:-test-secret-key}
+      # Redis
+      - ConnectionStrings__Redis=redis:6379
     depends_on:
       postgres:
         condition: service_healthy

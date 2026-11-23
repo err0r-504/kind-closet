@@ -1,4 +1,5 @@
-﻿using kind_closet.Data;
+﻿using System.Security.Claims;
+using kind_closet.Data;
 using kind_closet.Models.DTOs;
 using kind_closet.Models.Entities;
 using kind_closet.Models.Enums;
@@ -11,8 +12,17 @@ namespace kind_closet.Controllers;
 
 [ApiController]
 [Route("api/v1/auth")]
-public class AuthController(AppDbContext db, IJwtTokenService jwtService) : ControllerBase
+public class AuthController(
+    AppDbContext db,
+    IJwtTokenService jwtService,
+    IRefreshTokenService refreshTokenService,
+    IConfiguration config) : ControllerBase
 {
+    private int AccessTokenExpiryMinutes =>
+        config.GetValue<int?>("JwtSettings:ExpiryMinutes")
+        ?? config.GetValue<int?>("JwtSettings:AccessTokenExpirationMinutes")
+        ?? 60;
+
     [HttpPost("register")]
     public async Task<ActionResult<AuthTokensResponse>> Register([FromBody] RegisterRequest request, CancellationToken ct)
     {
@@ -22,9 +32,9 @@ public class AuthController(AppDbContext db, IJwtTokenService jwtService) : Cont
         string? email = isEmail ? input : null;
         string? phone = !isEmail ? new string(input.Where(c => char.IsDigit(c) || c == '+').ToArray()) : null;
 
-        var userExists = await db.Users.AnyAsync(u => 
+        var userExists = await db.Users.AnyAsync(u =>
             (isEmail && u.Email == input) || (!isEmail && u.Phone == phone), ct);
-        
+
         if (userExists) return Conflict("Пользователь уже существует.");
 
         var user = new User
@@ -39,11 +49,7 @@ public class AuthController(AppDbContext db, IJwtTokenService jwtService) : Cont
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
 
-        var accessToken = jwtService.GenerateAccessToken(user);
-        var refreshToken = jwtService.GenerateRefreshToken();
-
-        // TODO: Сохранить refreshToken в Redis или таблицу RefreshTokens для ротации
-        return Ok(new AuthTokensResponse(accessToken, refreshToken, DateTime.UtcNow.AddMinutes(60)));
+        return Ok(await IssueTokensAsync(user, ct));
     }
 
     [HttpPost("login")]
@@ -66,38 +72,62 @@ public class AuthController(AppDbContext db, IJwtTokenService jwtService) : Cont
         if (user is null || user.PasswordHash is null || !BCrypt.Net.BCrypt.EnhancedVerify(request.Password, user.PasswordHash))
             return Unauthorized("Неверный логин или пароль.");
 
-        var accessToken = jwtService.GenerateAccessToken(user);
-        var refreshToken = jwtService.GenerateRefreshToken();
-
-        // TODO: Сохранить refreshToken в Redis или таблицу RefreshTokens для ротации
-        return Ok(new AuthTokensResponse(accessToken, refreshToken, DateTime.UtcNow.AddMinutes(60)));
+        return Ok(await IssueTokensAsync(user, ct));
     }
-    
+
     [HttpPost("oauth/{provider}")]
-    public async Task<ActionResult<AuthTokensResponse>> OAuthLogin(
+    public ActionResult<AuthTokensResponse> OAuthLogin(
         [FromRoute] OAuthProvider provider,
-        [FromBody] OAuthLoginRequest request,
-        CancellationToken ct)
+        [FromBody] OAuthLoginRequest request)
     {
         if (provider is not (OAuthProvider.Vk or OAuthProvider.Yandex))
             return BadRequest("Поддерживаются только провайдеры VK и Яндекс.");
 
         // TODO: Обмен кода на токен провайдера, поиск/создание User, выдача JWT
-        return Ok(new AuthTokensResponse("jwt-access-token", "refresh-token-guid", DateTime.UtcNow.AddMinutes(15)));
+        return StatusCode(StatusCodes.Status501NotImplemented, "OAuth-авторизация ещё не реализована.");
     }
 
     [HttpPost("refresh")]
     public async Task<ActionResult<AuthTokensResponse>> Refresh([FromBody] RefreshTokenRequest request, CancellationToken ct)
     {
-        // TODO: Валидация и ротация Refresh-токена в Redis
-        return Ok(new AuthTokensResponse("new-jwt-access-token", "new-refresh-token", DateTime.UtcNow.AddMinutes(15)));
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+            return BadRequest("Refresh-токен обязателен.");
+
+        var userId = await refreshTokenService.ValidateAndConsumeTokenAsync(request.RefreshToken, ct);
+        if (userId is null)
+            return Unauthorized("Недействительный или истёкший refresh-токен.");
+
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId.Value, ct);
+        if (user is null)
+            return Unauthorized("Пользователь не найден.");
+
+        return Ok(await IssueTokensAsync(user, ct));
     }
 
     [Authorize]
     [HttpPost("logout")]
-    public IActionResult Logout([FromBody] RefreshTokenRequest request)
+    public async Task<IActionResult> Logout([FromBody] RefreshTokenRequest request, CancellationToken ct)
     {
-        // TODO: Удаление Refresh-токена из Redis для принудительного разлогина
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        if (!string.IsNullOrWhiteSpace(request.RefreshToken))
+        {
+            await refreshTokenService.RevokeTokenAsync(request.RefreshToken, userId, ct);
+        }
+
         return NoContent();
+    }
+
+    private async Task<AuthTokensResponse> IssueTokensAsync(User user, CancellationToken ct)
+    {
+        var accessToken = jwtService.GenerateAccessToken(user);
+        var refreshToken = jwtService.GenerateRefreshToken();
+
+        await refreshTokenService.SaveTokenAsync(user.Id, refreshToken, ct);
+
+        return new AuthTokensResponse(
+            accessToken,
+            refreshToken,
+            DateTime.UtcNow.AddMinutes(AccessTokenExpiryMinutes));
     }
 }
