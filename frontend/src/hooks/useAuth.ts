@@ -5,12 +5,8 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import { getCurrentUser, login, logout, register } from "@/api/auth";
-import {
-  clearTokens,
-  getAccessToken,
-  getRefreshToken,
-  setTokens,
-} from "@/api/client";
+import { getAccessToken, getRefreshToken } from "@/api/client";
+import { CURRENT_USER_STORAGE_KEY, useAuthStore } from "@/store/authStore";
 import type {
   AuthTokensResponse,
   LoginRequest,
@@ -18,14 +14,14 @@ import type {
   UserProfileDto,
 } from "@/types/api-aliases";
 
-export const CURRENT_USER_STORAGE_KEY = "currentUser";
+export { CURRENT_USER_STORAGE_KEY };
 
 export const authQueryKeys = {
   currentUser: ["auth", "currentUser"] as const,
 };
 
 export function isAuthenticated(): boolean {
-  return getAccessToken() !== null;
+  return Boolean(useAuthStore.getState().accessToken ?? getAccessToken());
 }
 
 export function getStoredUser(): UserProfileDto | null {
@@ -43,11 +39,11 @@ export function getStoredUser(): UserProfileDto | null {
 }
 
 export function setStoredUser(user: UserProfileDto): void {
-  localStorage.setItem(CURRENT_USER_STORAGE_KEY, JSON.stringify(user));
+  useAuthStore.getState().setUser(user);
 }
 
 export function clearStoredUser(): void {
-  localStorage.removeItem(CURRENT_USER_STORAGE_KEY);
+  useAuthStore.getState().setUser(null);
 }
 
 async function persistCurrentUser(
@@ -73,7 +69,7 @@ export function useLogin() {
   return useMutation<AuthTokensResponse, Error, LoginRequest>({
     mutationFn: login,
     onSuccess: async (tokens) => {
-      setTokens(tokens);
+      useAuthStore.getState().setTokens(tokens);
       await persistCurrentUser(queryClient);
     },
   });
@@ -85,7 +81,7 @@ export function useRegister() {
   return useMutation<AuthTokensResponse, Error, RegisterRequest>({
     mutationFn: register,
     onSuccess: async (tokens) => {
-      setTokens(tokens);
+      useAuthStore.getState().setTokens(tokens);
       await persistCurrentUser(queryClient);
     },
   });
@@ -101,23 +97,28 @@ export function useLogout() {
       if (refreshToken) {
         await logout({ refreshToken });
       } else {
-        clearTokens();
+        useAuthStore.getState().logout();
       }
     },
     onSettled: () => {
-      clearTokens();
-      clearStoredUser();
+      useAuthStore.getState().logout();
       queryClient.removeQueries({ queryKey: authQueryKeys.currentUser });
     },
   });
 }
 
 export function useCurrentUser() {
+  const accessToken = useAuthStore((state) => state.accessToken);
+
   return useQuery<UserProfileDto, Error>({
     queryKey: authQueryKeys.currentUser,
-    queryFn: getCurrentUser,
-    enabled: isAuthenticated(),
-    initialData: () => getStoredUser() ?? undefined,
+    queryFn: async () => {
+      const user = await getCurrentUser();
+      useAuthStore.getState().setUser(user);
+      return user;
+    },
+    enabled: Boolean(accessToken ?? getAccessToken()),
+    initialData: () => useAuthStore.getState().user ?? getStoredUser() ?? undefined,
     initialDataUpdatedAt: 0,
   });
 }

@@ -8,6 +8,7 @@ import type { AuthTokensResponse } from "@/types/api-aliases";
 export const ACCESS_TOKEN_STORAGE_KEY = "accessToken";
 export const REFRESH_TOKEN_STORAGE_KEY = "refreshToken";
 export const AUTH_UNAUTHORIZED_EVENT = "auth:unauthorized";
+export const AUTH_TOKENS_CHANGED_EVENT = "auth:tokens-changed";
 const REFRESH_ENDPOINT = "/api/v1/auth/refresh";
 
 const AUTH_ENDPOINTS_PATTERN =
@@ -35,11 +36,21 @@ export function setTokens(tokens: AuthTokensResponse): void {
   if (tokens.refreshToken) {
     localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, tokens.refreshToken);
   }
+
+  notifyTokensChanged();
 }
 
 export function clearTokens(): void {
   localStorage.removeItem(ACCESS_TOKEN_STORAGE_KEY);
   localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+
+  notifyTokensChanged();
+}
+
+function notifyTokensChanged(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(AUTH_TOKENS_CHANGED_EVENT));
+  }
 }
 
 let isRefreshing = false;
