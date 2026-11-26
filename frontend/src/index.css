@@ -163,6 +163,7 @@
   --radius-auth-left: var(--radius-auth-left);
   --radius-auth-right: var(--radius-auth-right);
   --radius-auth-field: var(--radius-auth-field);
+  --radius-header: var(--radius-header);
 
   /* Component shadows */
   --shadow-button: var(--shadow-button);
@@ -174,6 +175,11 @@
   --color-input-border: var(--input-border);
   --color-input-border-focus: var(--input-border-focus);
   --color-input-foreground: var(--input-foreground);
+
+  /* Header colors */
+  --color-header: var(--header-background);
+  --color-header-border: var(--header-border);
+  --color-header-foreground: var(--header-foreground);
 
   /* Button colors */
   --color-button-red: var(--button-red);
@@ -252,6 +258,7 @@
   --radius-auth-left: 20px 0px 0px 20px;
   --radius-auth-right: 0px 20px 20px 0px;
   --radius-auth-field: 10px;
+  --radius-header: 10px;
 
   /* Shadows */
   --shadow-button: 0px 1px 2px rgba(0, 0, 0, 0.05);
@@ -283,6 +290,11 @@
   /* Brand colors */
   --brand-red: #f36645;
   --brand-green: #2a9d8f;
+
+  /* Header */
+  --header-background: #f7efe4;
+  --header-border: #e5d9c8;
+  --header-foreground: #2d2a26;
 }
 
 @layer base {
@@ -294,5 +306,9 @@
   }
   html {
     @apply font-sans;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
   }
 }

@@ -7,9 +7,7 @@
   "paths": {
     "/api/v1/articles": {
       "get": {
-        "tags": [
-          "Articles"
-        ],
+        "tags": ["Articles"],
         "responses": {
           "200": {
             "description": "Success"
@@ -19,9 +17,7 @@
     },
     "/api/v1/articles/{id}": {
       "get": {
-        "tags": [
-          "Articles"
-        ],
+        "tags": ["Articles"],
         "parameters": [
           {
             "name": "id",
@@ -42,9 +38,7 @@
     },
     "/api/v1/auth/register": {
       "post": {
-        "tags": [
-          "Auth"
-        ],
+        "tags": ["Auth"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -90,9 +84,7 @@
     },
     "/api/v1/auth/login": {
       "post": {
-        "tags": [
-          "Auth"
-        ],
+        "tags": ["Auth"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -138,9 +130,7 @@
     },
     "/api/v1/auth/oauth/{provider}": {
       "post": {
-        "tags": [
-          "Auth"
-        ],
+        "tags": ["Auth"],
         "parameters": [
           {
             "name": "provider",
@@ -196,9 +186,7 @@
     },
     "/api/v1/auth/refresh": {
       "post": {
-        "tags": [
-          "Auth"
-        ],
+        "tags": ["Auth"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -244,9 +232,7 @@
     },
     "/api/v1/auth/logout": {
       "post": {
-        "tags": [
-          "Auth"
-        ],
+        "tags": ["Auth"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -275,9 +261,7 @@
     },
     "/api/v1/categories": {
       "get": {
-        "tags": [
-          "Categories"
-        ],
+        "tags": ["Categories"],
         "responses": {
           "200": {
             "description": "Success",
@@ -313,9 +297,7 @@
     },
     "/api/v1/chats": {
       "get": {
-        "tags": [
-          "Chats"
-        ],
+        "tags": ["Chats"],
         "responses": {
           "200": {
             "description": "Success"
@@ -325,9 +307,7 @@
     },
     "/api/v1/chats/{id}/messages": {
       "get": {
-        "tags": [
-          "Chats"
-        ],
+        "tags": ["Chats"],
         "parameters": [
           {
             "name": "id",
@@ -348,9 +328,7 @@
     },
     "/api/v1/exchange-points": {
       "get": {
-        "tags": [
-          "ExchangePoints"
-        ],
+        "tags": ["ExchangePoints"],
         "parameters": [
           {
             "name": "City",
@@ -417,9 +395,7 @@
     },
     "/api/v1/exchange-points/{id}": {
       "get": {
-        "tags": [
-          "ExchangePoints"
-        ],
+        "tags": ["ExchangePoints"],
         "parameters": [
           {
             "name": "id",
@@ -455,9 +431,7 @@
         }
       },
       "patch": {
-        "tags": [
-          "ExchangePoints"
-        ],
+        "tags": ["ExchangePoints"],
         "parameters": [
           {
             "name": "id",
@@ -497,9 +471,7 @@
     },
     "/api/v1/exchange-points/{id}/inventory/accept": {
       "post": {
-        "tags": [
-          "ExchangePoints"
-        ],
+        "tags": ["ExchangePoints"],
         "parameters": [
           {
             "name": "id",
@@ -539,9 +511,7 @@
     },
     "/api/v1/exchange-points/{id}/inventory/issue": {
       "post": {
-        "tags": [
-          "ExchangePoints"
-        ],
+        "tags": ["ExchangePoints"],
         "parameters": [
           {
             "name": "id",
@@ -581,9 +551,7 @@
     },
     "/api/v1/favorites": {
       "get": {
-        "tags": [
-          "Favorites"
-        ],
+        "tags": ["Favorites"],
         "responses": {
           "200": {
             "description": "Success"
@@ -591,9 +559,7 @@
         }
       },
       "post": {
-        "tags": [
-          "Favorites"
-        ],
+        "tags": ["Favorites"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -622,9 +588,7 @@
     },
     "/api/v1/favorites/{entityType}/{entityId}": {
       "delete": {
-        "tags": [
-          "Favorites"
-        ],
+        "tags": ["Favorites"],
         "parameters": [
           {
             "name": "entityType",
@@ -653,9 +617,7 @@
     },
     "/api/v1/listings/{listingId}/images": {
       "get": {
-        "tags": [
-          "ListingImages"
-        ],
+        "tags": ["ListingImages"],
         "parameters": [
           {
             "name": "listingId",
@@ -674,9 +636,7 @@
         }
       },
       "post": {
-        "tags": [
-          "ListingImages"
-        ],
+        "tags": ["ListingImages"],
         "parameters": [
           {
             "name": "listingId",
@@ -720,9 +680,7 @@
     },
     "/api/v1/listings/{listingId}/images/{imageId}": {
       "delete": {
-        "tags": [
-          "ListingImages"
-        ],
+        "tags": ["ListingImages"],
         "parameters": [
           {
             "name": "listingId",
@@ -752,9 +710,7 @@
     },
     "/api/v1/listings": {
       "get": {
-        "tags": [
-          "Listings"
-        ],
+        "tags": ["Listings"],
         "parameters": [
           {
             "name": "SearchQuery",
@@ -832,9 +788,7 @@
         }
       },
       "post": {
-        "tags": [
-          "Listings"
-        ],
+        "tags": ["Listings"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -863,9 +817,7 @@
     },
     "/api/v1/listings/{id}": {
       "get": {
-        "tags": [
-          "Listings"
-        ],
+        "tags": ["Listings"],
         "parameters": [
           {
             "name": "id",
@@ -901,9 +853,7 @@
         }
       },
       "patch": {
-        "tags": [
-          "Listings"
-        ],
+        "tags": ["Listings"],
         "parameters": [
           {
             "name": "id",
@@ -941,9 +891,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "Listings"
-        ],
+        "tags": ["Listings"],
         "parameters": [
           {
             "name": "id",
@@ -964,9 +912,7 @@
     },
     "/api/v1/listings/{id}/republish": {
       "post": {
-        "tags": [
-          "Listings"
-        ],
+        "tags": ["Listings"],
         "parameters": [
           {
             "name": "id",
@@ -996,9 +942,7 @@
     },
     "/api/v1/listings/{id}/report": {
       "post": {
-        "tags": [
-          "Listings"
-        ],
+        "tags": ["Listings"],
         "parameters": [
           {
             "name": "id",
@@ -1038,9 +982,7 @@
     },
     "/api/v1/media/upload": {
       "post": {
-        "tags": [
-          "Media"
-        ],
+        "tags": ["Media"],
         "requestBody": {
           "content": {
             "multipart/form-data": {
@@ -1099,9 +1041,7 @@
     },
     "/api/v1/moderation/listings": {
       "get": {
-        "tags": [
-          "Moderation"
-        ],
+        "tags": ["Moderation"],
         "parameters": [
           {
             "name": "status",
@@ -1120,9 +1060,7 @@
     },
     "/api/v1/moderation/listings/{id}/approve": {
       "patch": {
-        "tags": [
-          "Moderation"
-        ],
+        "tags": ["Moderation"],
         "parameters": [
           {
             "name": "id",
@@ -1143,9 +1081,7 @@
     },
     "/api/v1/moderation/listings/{id}/reject": {
       "patch": {
-        "tags": [
-          "Moderation"
-        ],
+        "tags": ["Moderation"],
         "parameters": [
           {
             "name": "id",
@@ -1185,9 +1121,7 @@
     },
     "/api/v1/listings/{listingId}/respond": {
       "post": {
-        "tags": [
-          "Transfers"
-        ],
+        "tags": ["Transfers"],
         "parameters": [
           {
             "name": "listingId",
@@ -1244,9 +1178,7 @@
     },
     "/api/v1/transfers/{id}/confirm": {
       "post": {
-        "tags": [
-          "Transfers"
-        ],
+        "tags": ["Transfers"],
         "parameters": [
           {
             "name": "id",
@@ -1284,9 +1216,7 @@
     },
     "/api/v1/transfers/{id}/cancel": {
       "post": {
-        "tags": [
-          "Transfers"
-        ],
+        "tags": ["Transfers"],
         "parameters": [
           {
             "name": "id",
@@ -1324,9 +1254,7 @@
     },
     "/api/v1/transfers/{id}": {
       "get": {
-        "tags": [
-          "Transfers"
-        ],
+        "tags": ["Transfers"],
         "parameters": [
           {
             "name": "id",
@@ -1347,9 +1275,7 @@
     },
     "/api/v1/transfers/{id}/reviews": {
       "post": {
-        "tags": [
-          "Transfers"
-        ],
+        "tags": ["Transfers"],
         "parameters": [
           {
             "name": "id",
@@ -1389,9 +1315,7 @@
     },
     "/api/v1/users/me": {
       "get": {
-        "tags": [
-          "Users"
-        ],
+        "tags": ["Users"],
         "responses": {
           "200": {
             "description": "Success",
@@ -1416,9 +1340,7 @@
         }
       },
       "patch": {
-        "tags": [
-          "Users"
-        ],
+        "tags": ["Users"],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1462,9 +1384,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "Users"
-        ],
+        "tags": ["Users"],
         "responses": {
           "200": {
             "description": "Success"
@@ -1474,9 +1394,7 @@
     },
     "/api/v1/users/{id}": {
       "get": {
-        "tags": [
-          "Users"
-        ],
+        "tags": ["Users"],
         "parameters": [
           {
             "name": "id",
@@ -1514,9 +1432,7 @@
     },
     "/api/v1/users/me/transfers": {
       "get": {
-        "tags": [
-          "Users"
-        ],
+        "tags": ["Users"],
         "parameters": [
           {
             "name": "status",
@@ -1535,9 +1451,7 @@
     },
     "/api/v1/users/me/favorites": {
       "get": {
-        "tags": [
-          "Users"
-        ],
+        "tags": ["Users"],
         "responses": {
           "200": {
             "description": "Success"
@@ -1681,11 +1595,7 @@
         "additionalProperties": false
       },
       "ExchangeFormat": {
-        "enum": [
-          1,
-          2,
-          3
-        ],
+        "enum": [1, 2, 3],
         "type": "integer",
         "format": "int32"
       },
@@ -1834,11 +1744,7 @@
         "additionalProperties": false
       },
       "ItemCondition": {
-        "enum": [
-          1,
-          2,
-          3
-        ],
+        "enum": [1, 2, 3],
         "type": "integer",
         "format": "int32"
       },
@@ -2015,14 +1921,7 @@
         "additionalProperties": false
       },
       "ListingStatus": {
-        "enum": [
-          1,
-          2,
-          3,
-          4,
-          5,
-          6
-        ],
+        "enum": [1, 2, 3, 4, 5, 6],
         "type": "integer",
         "format": "int32"
       },
@@ -2055,30 +1954,17 @@
         "additionalProperties": false
       },
       "OAuthProvider": {
-        "enum": [
-          0,
-          1,
-          2
-        ],
+        "enum": [0, 1, 2],
         "type": "integer",
         "format": "int32"
       },
       "PointStatus": {
-        "enum": [
-          1,
-          2,
-          3
-        ],
+        "enum": [1, 2, 3],
         "type": "integer",
         "format": "int32"
       },
       "PostType": {
-        "enum": [
-          1,
-          2,
-          3,
-          4
-        ],
+        "enum": [1, 2, 3, 4],
         "type": "integer",
         "format": "int32"
       },
@@ -2247,12 +2133,7 @@
         "additionalProperties": false
       },
       "TransferStatus": {
-        "enum": [
-          1,
-          2,
-          3,
-          4
-        ],
+        "enum": [1, 2, 3, 4],
         "type": "integer",
         "format": "int32"
       },
@@ -2412,14 +2293,7 @@
         "additionalProperties": false
       },
       "UserRole": {
-        "enum": [
-          1,
-          2,
-          3,
-          4,
-          5,
-          6
-        ],
+        "enum": [1, 2, 3, 4, 5, 6],
         "type": "integer",
         "format": "int32"
       }
@@ -2435,7 +2309,7 @@
   },
   "security": [
     {
-      "Bearer": [ ]
+      "Bearer": []
     }
   ]
 }

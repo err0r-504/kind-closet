@@ -4,13 +4,21 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { getCurrentUser, login, logout, register } from "@/api/auth";
+import {
+  deleteCurrentUser,
+  getCurrentUser,
+  login,
+  logout,
+  register,
+  updateCurrentUser,
+} from "@/api/auth";
 import { getAccessToken, getRefreshToken } from "@/api/client";
 import { CURRENT_USER_STORAGE_KEY, useAuthStore } from "@/store/authStore";
 import type {
   AuthTokensResponse,
   LoginRequest,
   RegisterRequest,
+  UpdateProfileRequest,
   UserProfileDto,
 } from "@/types/api-aliases";
 
@@ -101,6 +109,30 @@ export function useLogout() {
       }
     },
     onSettled: () => {
+      useAuthStore.getState().logout();
+      queryClient.removeQueries({ queryKey: authQueryKeys.currentUser });
+    },
+  });
+}
+
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+
+  return useMutation<UserProfileDto, Error, UpdateProfileRequest>({
+    mutationFn: updateCurrentUser,
+    onSuccess: (user) => {
+      useAuthStore.getState().setUser(user);
+      queryClient.setQueryData(authQueryKeys.currentUser, user);
+    },
+  });
+}
+
+export function useDeleteAccount() {
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, void>({
+    mutationFn: deleteCurrentUser,
+    onSuccess: () => {
       useAuthStore.getState().logout();
       queryClient.removeQueries({ queryKey: authQueryKeys.currentUser });
     },
