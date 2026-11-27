@@ -2,6 +2,8 @@ import { useState } from "react";
 
 import emptyHeart from "@/assets/icons/empty-heart.svg";
 import filledHeart from "@/assets/icons/filled-heart.svg";
+import { FavoriteButton } from "@/components/listing/FavoriteButton";
+import type { FavoriteEntityType } from "@/lib/favorites";
 import { cn } from "@/lib/utils";
 
 type ListingCardProps = {
@@ -9,6 +11,8 @@ type ListingCardProps = {
   title: string;
   description: string;
   favorite?: boolean;
+  entityType?: FavoriteEntityType;
+  entityId?: string;
   onClick?: () => void;
   className?: string;
 };
@@ -18,6 +22,8 @@ function ListingCard({
   title,
   description,
   favorite = false,
+  entityType,
+  entityId,
   onClick,
   className,
 }: ListingCardProps) {
@@ -58,28 +64,32 @@ function ListingCard({
         </p>
 
         <div className="mt-auto flex justify-end pt-2">
-          <button
-            type="button"
-            aria-pressed={isFavorite}
-            aria-label={
-              isFavorite ? "Убрать из избранного" : "Добавить в избранное"
-            }
-            onClick={(event) => {
-              event.stopPropagation();
-              setIsFavorite((prev) => !prev);
-            }}
-            className={cn(
-              "flex size-10 items-center justify-center rounded-[10px] border border-[#947872] transition-colors",
-              isFavorite ? "bg-[#F0E2E2]" : "bg-transparent",
-            )}
-          >
-            <img
-              src={isFavorite ? filledHeart : emptyHeart}
-              alt=""
-              aria-hidden
-              className="size-6"
-            />
-          </button>
+          {entityType && entityId ? (
+            <FavoriteButton entityType={entityType} entityId={entityId} />
+          ) : (
+            <button
+              type="button"
+              aria-pressed={isFavorite}
+              aria-label={
+                isFavorite ? "Убрать из избранного" : "Добавить в избранное"
+              }
+              onClick={(event) => {
+                event.stopPropagation();
+                setIsFavorite((prev) => !prev);
+              }}
+              className={cn(
+                "flex size-10 items-center justify-center rounded-[10px] border border-[#947872] transition-colors",
+                isFavorite ? "bg-[#F0E2E2]" : "bg-transparent",
+              )}
+            >
+              <img
+                src={isFavorite ? filledHeart : emptyHeart}
+                alt=""
+                aria-hidden
+                className="size-6"
+              />
+            </button>
+          )}
         </div>
       </div>
     </article>

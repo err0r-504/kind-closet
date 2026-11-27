@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { X as XIcon } from "lucide-react";
+import { useNavigate } from "react-router";
 
 import emptyProfilePic from "@/assets/images/empty-profile-pic.png";
 import mapPlaceholder from "@/assets/images/placeholder-for-map.png";
@@ -36,6 +37,8 @@ function StatusBadge({ status }: { status: ListingStatus }) {
 }
 
 function ListingModal({ listing, onClose }: ListingModalProps) {
+  const navigate = useNavigate();
+
   const addressRows = listing
     ? [
         { label: "Город", value: listing.address.city },
@@ -169,9 +172,18 @@ function ListingModal({ listing, onClose }: ListingModalProps) {
                     type="button"
                     variant="yellow"
                     size="lg"
+                    disabled={!listing.id}
+                    onClick={() => {
+                      if (!listing.id) {
+                        return;
+                      }
+
+                      onClose();
+                      navigate(`/listings/${listing.id}`);
+                    }}
                     className="h-9 min-w-[150px] text-sm font-semibold"
                   >
-                    Предложить обмен
+                    Открыть объявление
                   </Button>
                   <Button
                     type="button"

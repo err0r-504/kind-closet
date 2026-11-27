@@ -5,14 +5,16 @@ import { cn } from "@/lib/utils";
 type FilterCheckboxProps = {
   id: string;
   label: string;
-  defaultChecked?: boolean;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
   className?: string;
 };
 
 function FilterCheckbox({
   id,
   label,
-  defaultChecked = false,
+  checked,
+  onCheckedChange,
   className,
 }: FilterCheckboxProps) {
   return (
@@ -25,7 +27,8 @@ function FilterCheckbox({
     >
       <CheckboxPrimitive.Root
         id={id}
-        defaultChecked={defaultChecked}
+        checked={checked}
+        onCheckedChange={(value) => onCheckedChange(value)}
         className={cn(
           "relative flex size-[18px] shrink-0 cursor-pointer items-center justify-center rounded-[5px] border-2 border-[#FFDFB3] bg-transparent transition-colors outline-none",
           "focus-visible:ring-2 focus-visible:ring-[#FFDFB3]/60",

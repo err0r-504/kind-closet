@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 import crossIcon from "@/assets/icons/cross.svg";
 import searchIcon from "@/assets/icons/search.svg";
 import { Button } from "@/components/ui/button";
@@ -8,11 +6,19 @@ import { cn } from "@/lib/utils";
 
 type CatalogSearchBarProps = {
   className?: string;
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  onClear: () => void;
 };
 
-function CatalogSearchBar({ className }: CatalogSearchBarProps) {
-  const [value, setValue] = useState("");
-
+function CatalogSearchBar({
+  className,
+  value,
+  onChange,
+  onSubmit,
+  onClear,
+}: CatalogSearchBarProps) {
   return (
     <div className={cn("relative w-full", className)}>
       <img
@@ -24,7 +30,12 @@ function CatalogSearchBar({ className }: CatalogSearchBarProps) {
       <Input
         type="text"
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            onSubmit();
+          }
+        }}
         placeholder="Попробуйте найти что-нибудь..."
         className="h-14 w-full rounded-search border border-input-border bg-white pr-52 pl-14 text-base shadow-search placeholder:font-normal placeholder:text-muted-foreground"
       />
@@ -33,7 +44,7 @@ function CatalogSearchBar({ className }: CatalogSearchBarProps) {
         {value.length > 0 && (
           <button
             type="button"
-            onClick={() => setValue("")}
+            onClick={onClear}
             aria-label="Очистить поиск"
             className="flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted"
           >
@@ -43,6 +54,7 @@ function CatalogSearchBar({ className }: CatalogSearchBarProps) {
         <Button
           type="button"
           variant="green"
+          onClick={onSubmit}
           className="h-10 rounded-search px-6 text-base font-semibold"
         >
           Найти вещь

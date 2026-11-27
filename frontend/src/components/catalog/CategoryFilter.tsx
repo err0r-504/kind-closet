@@ -5,8 +5,9 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
+import type { CategoryDto } from "@/types/api-aliases";
 
-const categories = [
+const fallbackCategories = [
   {
     value: "clothes",
     label: "Одежда",
@@ -35,18 +36,57 @@ const categories = [
   {
     value: "other",
     label: "Другое",
-    items: [
-      "Спорт и отдых",
-      "Музыкальные инструменты",
-      "Коляски и автокресла",
-    ],
+    items: ["Спорт и отдых", "Музыкальные инструменты", "Коляски и автокресла"],
   },
 ];
 
-function CategoryFilter() {
+type CategoryOption = {
+  value: string;
+  label: string;
+  items: { value: string; label: string }[];
+};
+
+type CategoryFilterProps = {
+  value: string | null;
+  onChange: (value: string | null) => void;
+  categories?: CategoryDto[];
+};
+
+function toCategoryOptions(categories: CategoryDto[]): CategoryOption[] {
+  return categories
+    .filter((category) => category.slug && category.name)
+    .map((category) => ({
+      value: category.slug as string,
+      label: category.name as string,
+      items: (category.subCategories ?? [])
+        .filter((sub) => sub.slug && sub.name)
+        .map((sub) => ({
+          value: sub.slug as string,
+          label: sub.name as string,
+        })),
+    }));
+}
+
+const fallbackOptions: CategoryOption[] = fallbackCategories.map(
+  (category) => ({
+    value: category.value,
+    label: category.label,
+    items: category.items.map((label, index) => ({
+      value: `${category.value}-${index}`,
+      label,
+    })),
+  }),
+);
+
+function CategoryFilter({ value, onChange, categories }: CategoryFilterProps) {
+  const options =
+    categories && categories.length > 0
+      ? toCategoryOptions(categories)
+      : fallbackOptions;
+
   return (
     <Accordion className="gap-0.5">
-      {categories.map((category) => (
+      {options.map((category) => (
         <AccordionItem
           key={category.value}
           value={category.value}
@@ -57,11 +97,23 @@ function CategoryFilter() {
           </AccordionTrigger>
           <AccordionContent>
             <div className="flex flex-col gap-2 pt-1 pl-1">
-              {category.items.map((item, index) => (
+              <FilterCheckbox
+                id={`category-${category.value}`}
+                label={`Все: ${category.label}`}
+                checked={value === category.value}
+                onCheckedChange={(checked) =>
+                  onChange(checked ? category.value : null)
+                }
+              />
+              {category.items.map((item) => (
                 <FilterCheckbox
-                  key={item}
-                  id={`${category.value}-${index}`}
-                  label={item}
+                  key={item.value}
+                  id={`category-${item.value}`}
+                  label={item.label}
+                  checked={value === item.value}
+                  onCheckedChange={(checked) =>
+                    onChange(checked ? item.value : null)
+                  }
                 />
               ))}
             </div>
@@ -73,3 +125,4 @@ function CategoryFilter() {
 }
 
 export { CategoryFilter };
+export type { CategoryFilterProps };

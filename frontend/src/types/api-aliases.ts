@@ -189,3 +189,31 @@ export type AddFavoriteRequest = ApiSchema<"AddFavoriteRequest">;
 
 /** Результат загрузки файла (`POST /api/v1/media/upload`). */
 export type UploadedMediaDto = ApiSchema<"UploadedMediaDto">;
+
+// Параметры запросов и составные ответы
+
+/** Параметры строки запроса каталога объявлений (`GET /api/v1/listings`). */
+export type ListingsParams = ApiQuery<"/api/v1/listings", "get">;
+
+/** Список карточек объявлений каталога (`GET /api/v1/listings`). */
+export type ListingsResponse = ListingCardDto[];
+
+/** Параметры строки запроса списка точек обмена (`GET /api/v1/exchange-points`). */
+export type ExchangePointsParams = ApiQuery<"/api/v1/exchange-points", "get">;
+
+/**
+ * Элемент избранного (`GET /api/v1/favorites`, `GET /api/v1/users/me/favorites`).
+ * Ответ пока не описан в Swagger, поэтому структура зафиксирована здесь.
+ */
+export type FavoriteDto = {
+  entityType?: string | null;
+  /** Format: uuid */
+  entityId?: string;
+  title?: string | null;
+  thumbnailUrl?: string | null;
+  /** Format: date-time */
+  createdAt?: string;
+};
+
+/** Список избранного пользователя. */
+export type FavoritesResponse = FavoriteDto[];

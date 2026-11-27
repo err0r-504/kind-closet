@@ -18,6 +18,7 @@ export type ListingOwner = {
 };
 
 export type Listing = {
+  id?: string;
   image: string;
   title: string;
   description: string;

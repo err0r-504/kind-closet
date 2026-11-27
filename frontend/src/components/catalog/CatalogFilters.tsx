@@ -2,80 +2,135 @@ import { CategoryFilter } from "@/components/catalog/CategoryFilter";
 import { FilterCheckbox } from "@/components/catalog/FilterCheckbox";
 import { FilterSection } from "@/components/catalog/FilterSection";
 import { Button } from "@/components/ui/button";
-
-const conditionFilters = [
-  { id: "condition-new", label: "Новое" },
-  { id: "condition-good", label: "Б/у (хорошее)" },
-  { id: "condition-excellent", label: "Б/у (отличное)" },
-];
-
-const dealTypeFilters = [
-  { id: "deal-give", label: "Подарю" },
-  { id: "deal-exchange", label: "Обмен" },
-  { id: "deal-points", label: "За баллы" },
-  { id: "deal-charity", label: "Благотворительность" },
-];
-
-const detailFilters = [
-  { id: "details-photo", label: "Только с фото", defaultChecked: true },
-  { id: "details-near", label: "Рядом со мной" },
-];
+import { Input } from "@/components/ui/input";
+import {
+  conditionOptions,
+  formatOptions,
+  postTypeOptions,
+} from "@/lib/catalogFilters";
+import type { CategoryDto } from "@/types/api-aliases";
 
 type CatalogFiltersProps = {
   className?: string;
+  categories?: CategoryDto[];
+  category: string | null;
+  city: string;
+  condition: string[];
+  format: string[];
+  postType: string[];
+  hasActiveFilters: boolean;
+  onCategoryChange: (value: string | null) => void;
+  onCityChange: (value: string) => void;
+  onConditionChange: (values: string[]) => void;
+  onFormatChange: (values: string[]) => void;
+  onPostTypeChange: (values: string[]) => void;
+  onReset: () => void;
 };
 
-function CatalogFilters({ className }: CatalogFiltersProps) {
+function toggleValue(
+  values: string[],
+  value: string,
+  checked: boolean,
+): string[] {
+  return checked ? [...values, value] : values.filter((item) => item !== value);
+}
+
+function CatalogFilters({
+  className,
+  categories,
+  category,
+  city,
+  condition,
+  format,
+  postType,
+  hasActiveFilters,
+  onCategoryChange,
+  onCityChange,
+  onConditionChange,
+  onFormatChange,
+  onPostTypeChange,
+  onReset,
+}: CatalogFiltersProps) {
   return (
     <aside className={className}>
       <div className="flex flex-col gap-6 rounded-2xl border border-[#EDE4D8] bg-background p-5 shadow-[0px_4px_20px_rgba(0,0,0,0.1)]">
         <FilterSection title="Категории">
-          <CategoryFilter />
+          <CategoryFilter
+            value={category}
+            onChange={onCategoryChange}
+            categories={categories}
+          />
+        </FilterSection>
+
+        <FilterSection title="Город">
+          <Input
+            type="text"
+            value={city}
+            onChange={(event) => onCityChange(event.target.value)}
+            placeholder="Например, Москва"
+            className="h-11 rounded-auth-field px-4 text-base"
+          />
         </FilterSection>
 
         <FilterSection title="Состояние">
           <div className="flex flex-col gap-2">
-            {conditionFilters.map((filter) => (
-              <FilterCheckbox key={filter.id} {...filter} />
-            ))}
-          </div>
-        </FilterSection>
-
-        <FilterSection title="Тип сделки">
-          <div className="flex flex-col gap-2">
-            {dealTypeFilters.map((filter) => (
-              <FilterCheckbox key={filter.id} {...filter} />
-            ))}
-          </div>
-        </FilterSection>
-
-        <FilterSection title="Детали">
-          <div className="flex flex-col gap-2">
-            {detailFilters.map((filter) => (
+            {conditionOptions.map((filter) => (
               <FilterCheckbox
-                key={filter.id}
-                id={filter.id}
+                key={filter.value}
+                id={`condition-${filter.value}`}
                 label={filter.label}
-                defaultChecked={filter.defaultChecked}
+                checked={condition.includes(filter.value)}
+                onCheckedChange={(checked) =>
+                  onConditionChange(
+                    toggleValue(condition, filter.value, checked),
+                  )
+                }
               />
             ))}
           </div>
         </FilterSection>
 
-        <div className="flex gap-3 pt-1">
+        <FilterSection title="Формат обмена">
+          <div className="flex flex-col gap-2">
+            {formatOptions.map((filter) => (
+              <FilterCheckbox
+                key={filter.value}
+                id={`format-${filter.value}`}
+                label={filter.label}
+                checked={format.includes(filter.value)}
+                onCheckedChange={(checked) =>
+                  onFormatChange(toggleValue(format, filter.value, checked))
+                }
+              />
+            ))}
+          </div>
+        </FilterSection>
+
+        <FilterSection title="Тип объявления">
+          <div className="flex flex-col gap-2">
+            {postTypeOptions.map((filter) => (
+              <FilterCheckbox
+                key={filter.value}
+                id={`post-type-${filter.value}`}
+                label={filter.label}
+                checked={postType.includes(filter.value)}
+                onCheckedChange={(checked) =>
+                  onPostTypeChange(toggleValue(postType, filter.value, checked))
+                }
+              />
+            ))}
+          </div>
+        </FilterSection>
+
+        <div className="pt-1">
           <Button
             type="button"
             variant="gray"
-            className="h-10 flex-1 text-sm font-semibold"
+            disabled={!hasActiveFilters}
+            onClick={onReset}
+            className="h-10 w-full text-sm font-semibold"
           >
-            Сброс
-          </Button>
-          <Button
-            type="button"
-            variant="green"
-            className="h-10 flex-1 text-sm font-semibold"
-          >
-            Применить
+            Сбросить фильтры
           </Button>
         </div>
       </div>
