@@ -217,3 +217,42 @@ export type FavoriteDto = {
 
 /** Список избранного пользователя. */
 export type FavoritesResponse = FavoriteDto[];
+
+// Инфо-модуль (статьи)
+
+/**
+ * Карточка статьи для списка инфо-модуля.
+ * Ответы `GET /api/v1/articles` пока не описаны в Swagger,
+ * поэтому структура зафиксирована здесь.
+ */
+export type ArticleCardDto = {
+  /** Format: uuid */
+  id?: string;
+  title?: string | null;
+  summary?: string | null;
+  coverImageUrl?: string | null;
+  /** Format: date-time */
+  publishedAt?: string | null;
+  tags?: string[] | null;
+};
+
+/**
+ * Детальная статья инфо-модуля (`GET /api/v1/articles/{id}`).
+ * Ответы пока не описаны в Swagger, поэтому структура зафиксирована здесь.
+ */
+export type ArticleDetailsDto = ArticleCardDto & {
+  content?: string | null;
+  /** Формат контента: "markdown" (по умолчанию) или "text". */
+  contentFormat?: string | null;
+};
+
+/** Параметры строки запроса списка статей (`GET /api/v1/articles`). */
+export type ArticlesParams = {
+  SearchQuery?: string;
+  Tag?: string;
+  Page?: number;
+  PageSize?: number;
+};
+
+/** Список карточек статей инфо-модуля (`GET /api/v1/articles`). */
+export type ArticlesResponse = ArticleCardDto[];

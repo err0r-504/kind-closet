@@ -1,4 +1,5 @@
 import type {
+  ArticlesParams,
   ExchangePointsParams,
   ListingsParams,
   TransferStatus,
@@ -10,6 +11,12 @@ export const queryKeys = {
     list: (params?: ListingsParams) =>
       ["listings", "list", params ?? {}] as const,
     detail: (id: string) => ["listings", "detail", id] as const,
+  },
+  articles: {
+    all: () => ["articles"] as const,
+    list: (params?: ArticlesParams) =>
+      ["articles", "list", params ?? {}] as const,
+    detail: (id: string) => ["articles", "detail", id] as const,
   },
   categories: {
     all: () => ["categories"] as const,
@@ -23,11 +30,17 @@ export const queryKeys = {
       ["exchangePoints", "list", params ?? {}] as const,
     detail: (id: string) => ["exchangePoints", "detail", id] as const,
   },
+  transfers: {
+    all: () => ["transfers"] as const,
+    detail: (id: string) => ["transfers", "detail", id] as const,
+  },
   users: {
     all: () => ["users"] as const,
     me: () => ["users", "me"] as const,
     transfers: (status?: TransferStatus) =>
       ["users", "me", "transfers", status ?? "all"] as const,
+    transfersAll: () => ["users", "me", "transfers"] as const,
     favorites: () => ["users", "me", "favorites"] as const,
+    publicProfile: (id: string) => ["users", "public", id] as const,
   },
 } as const;

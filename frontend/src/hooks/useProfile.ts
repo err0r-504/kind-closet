@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getUserFavorites, getUserTransfers, updateProfile } from "@/api/users";
+import {
+  getPublicUser,
+  getUserFavorites,
+  getUserTransfers,
+  updateProfile,
+} from "@/api/users";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAuthStore } from "@/store/authStore";
 import type {
@@ -23,6 +28,14 @@ export function useUserTransfersQuery(status?: TransferStatus) {
   return useQuery({
     queryKey: queryKeys.users.transfers(status),
     queryFn: () => getUserTransfers(status),
+  });
+}
+
+export function usePublicUserQuery(id: string) {
+  return useQuery({
+    queryKey: queryKeys.users.publicProfile(id),
+    queryFn: () => getPublicUser(id),
+    enabled: Boolean(id),
   });
 }
 

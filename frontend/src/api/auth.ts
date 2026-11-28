@@ -3,7 +3,6 @@ import type {
   LoginRequest,
   OAuthLoginRequest,
   OAuthProvider,
-  PublicUserDto,
   RefreshTokenRequest,
   RegisterRequest,
   UpdateProfileRequest,
@@ -93,10 +92,4 @@ export async function updateCurrentUser(
 
 export async function deleteCurrentUser(): Promise<void> {
   await apiClient.delete<void>(CURRENT_USER_ENDPOINT);
-}
-
-export async function getPublicUser(id: string): Promise<PublicUserDto> {
-  const { data } = await apiClient.get<PublicUserDto>(`${USERS_ENDPOINT}/${id}`);
-
-  return data;
 }

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useCategoriesQuery } from "@/hooks/useCategories";
 import { useListingsPagesQuery } from "@/hooks/useListings";
 import {
+  buildCategorySlugMap,
   buildListingsQuery,
   CATALOG_PAGE_SIZE,
   catalogParamNames,
@@ -22,10 +23,11 @@ import {
   parseNumberParam,
   parseSortParam,
   postTypeLabel,
+  resolveCategoryId,
   serializeListParam,
   sortOptions,
 } from "@/lib/catalogFilters";
-import type { CategoryDto, ListingCardDto } from "@/types/api-aliases";
+import type { ListingCardDto } from "@/types/api-aliases";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -76,25 +78,6 @@ function toModalListing(listing: ListingCardDto): Listing {
   };
 }
 
-function buildCategorySlugMap(categories: CategoryDto[]): Map<string, number> {
-  const map = new Map<string, number>();
-
-  const walk = (items: CategoryDto[]) => {
-    for (const item of items) {
-      if (item.slug && item.id !== undefined) {
-        map.set(item.slug, item.id);
-      }
-
-      if (item.subCategories) {
-        walk(item.subCategories);
-      }
-    }
-  };
-
-  walk(categories);
-
-  return map;
-}
 export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedListing, setSelectedListing] = useState<Listing | null>(null);
@@ -257,13 +240,10 @@ export function CatalogPage() {
     [categories],
   );
 
-  const categoryId = useMemo(() => {
-    if (!category) {
-      return undefined;
-    }
-
-    return parseNumberParam(category) ?? categorySlugToId.get(category);
-  }, [category, categorySlugToId]);
+  const categoryId = useMemo(
+    () => resolveCategoryId(category, categorySlugToId),
+    [category, categorySlugToId],
+  );
 
   const queryParams = useMemo(
     () =>

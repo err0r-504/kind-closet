@@ -1,10 +1,11 @@
 import type { FavoriteDto } from "@/types/api-aliases";
 
-export type FavoriteEntityType = "listing" | "point";
+export type FavoriteEntityType = "listing" | "point" | "exchange_point";
 
 export const favoriteEntityLabels: Record<FavoriteEntityType, string> = {
   listing: "Объявление",
   point: "Пункт приёма",
+  exchange_point: "Пункт приёма",
 };
 
 const FALLBACK_ENTITY_TYPE = "unknown";

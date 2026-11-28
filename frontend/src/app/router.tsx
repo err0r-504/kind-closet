@@ -16,6 +16,7 @@ import { PointEditPage } from "@/pages/PointEditPage";
 import { PointPage } from "@/pages/PointPage";
 import { PointPanelPage } from "@/pages/PointPanelPage";
 import { ProfilePage } from "@/pages/ProfilePage";
+import { PublicUserPage } from "@/pages/PublicUserPage";
 import { RegisterPage } from "@/pages/RegisterPage";
 import { TransferPage } from "@/pages/TransferPage";
 import { VerifyEmailPage } from "@/pages/VerifyEmailPage";
@@ -67,6 +68,8 @@ export const router = createBrowserRouter([
         path: "profile/favorites",
         element: <Navigate to="/profile?tab=favorites" replace />,
       },
+
+      { path: "users/:id", element: <PublicUserPage /> },
 
       { path: "transfers/:id", element: <TransferPage /> },
 

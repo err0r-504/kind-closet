@@ -4,6 +4,7 @@ import { isAxiosError } from "axios";
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   CalendarDays,
   Clock,
   Eye,
@@ -30,6 +31,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthStore } from "@/store/authStore";
+import { useExchangePointQuery } from "@/hooks/useExchangePoints";
 import {
   useDeleteListingMutation,
   useListingQuery,
@@ -172,6 +174,9 @@ export function ListingPage() {
   const deleteMutation = useDeleteListingMutation();
   const republishMutation = useRepublishListingMutation();
 
+  const exchangePointId = listing?.exchangePointId ?? "";
+  const exchangePointQuery = useExchangePointQuery(exchangePointId);
+
   const galleryImages = useMemo(() => {
     const images = [...(listing?.images ?? [])]
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
@@ -225,6 +230,13 @@ export function ListingPage() {
   ].filter((value): value is string => Boolean(value));
 
   const showModerationPlate = isOwner && isModerationStatus(listing.status);
+
+  const exchangePoint = exchangePointQuery.data;
+  const exchangePointTitle = exchangePoint?.title ?? "Пункт обмена";
+  const exchangePointAddress =
+    [exchangePoint?.city, exchangePoint?.address]
+      .filter(Boolean)
+      .join(", ") || "Адрес уточняется";
 
   const redirectToLogin = () => {
     navigate("/login", {
@@ -280,6 +292,48 @@ export function ListingPage() {
       );
     }
   };
+
+  const authorProfileTo = listing.authorId
+    ? `/users/${listing.authorId}`
+    : undefined;
+
+  const authorHeader = (
+    <>
+      <Avatar size="lg">
+        {listing.authorAvatarUrl && (
+          <AvatarImage src={listing.authorAvatarUrl} alt={authorName} />
+        )}
+        <AvatarFallback>
+          <img
+            src={emptyProfilePic}
+            alt=""
+            aria-hidden
+            className="size-full rounded-full object-cover"
+          />
+        </AvatarFallback>
+      </Avatar>
+
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="truncate text-base font-bold text-foreground">
+          {authorName}
+        </span>
+
+        {authorRating > 0 && (
+          <span className="inline-flex items-center gap-1 text-sm font-semibold text-foreground">
+            <Star className="size-4 fill-[#E9B949] text-[#E9B949]" />
+            {authorRating.toFixed(1)}
+          </span>
+        )}
+
+        {listing.city && (
+          <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+            <MapPin className="size-3.5" />
+            {listing.city}
+          </span>
+        )}
+      </div>
+    </>
+  );
 
   return (
     <div className="mx-auto w-full max-w-[1200px] pb-16">
@@ -389,13 +443,25 @@ export function ListingPage() {
                 </dl>
 
                 {listing.exchangePointId && (
-                  <Link
-                    to={`/points/${listing.exchangePointId}`}
-                    className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-[#2A9D8F] transition-colors hover:text-[#23897d]"
-                  >
-                    <MapPin className="size-4" />
-                    Показать пункт обмена
-                  </Link>
+                  <div className="mt-1 flex flex-col gap-1 rounded-xl border border-[#EDE4D8] bg-background p-3">
+                    <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                      Пункт обмена
+                    </span>
+                    <span className="text-sm font-bold text-foreground">
+                      {exchangePointTitle}
+                    </span>
+                    <span className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                      <MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                      {exchangePointAddress}
+                    </span>
+                    <Link
+                      to={`/points/${listing.exchangePointId}`}
+                      className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-[#2A9D8F] transition-colors hover:text-[#23897d]"
+                    >
+                      Открыть пункт
+                      <ArrowRight className="size-4" aria-hidden />
+                    </Link>
+                  </div>
                 )}
               </div>
             </div>
@@ -426,41 +492,17 @@ export function ListingPage() {
 
         <aside className="flex flex-col gap-5 lg:sticky lg:top-28 lg:self-start">
           <div className="flex flex-col gap-4 rounded-2xl border border-[#EDE4D8] bg-background p-5 shadow-[0px_4px_20px_rgba(0,0,0,0.08)]">
-            <div className="flex items-center gap-3">
-              <Avatar size="lg">
-                {listing.authorAvatarUrl && (
-                  <AvatarImage src={listing.authorAvatarUrl} alt={authorName} />
-                )}
-                <AvatarFallback>
-                  <img
-                    src={emptyProfilePic}
-                    alt=""
-                    aria-hidden
-                    className="size-full rounded-full object-cover"
-                  />
-                </AvatarFallback>
-              </Avatar>
-
-              <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="truncate text-base font-bold text-foreground">
-                  {authorName}
-                </span>
-
-                {authorRating > 0 && (
-                  <span className="inline-flex items-center gap-1 text-sm font-semibold text-foreground">
-                    <Star className="size-4 fill-[#E9B949] text-[#E9B949]" />
-                    {authorRating.toFixed(1)}
-                  </span>
-                )}
-
-                {listing.city && (
-                  <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-                    <MapPin className="size-3.5" />
-                    {listing.city}
-                  </span>
-                )}
-              </div>
-            </div>
+            {authorProfileTo ? (
+              <Link
+                to={authorProfileTo}
+                aria-label={`Открыть профиль автора: ${authorName}`}
+                className="flex items-center gap-3 rounded-xl outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[#CDB894]"
+              >
+                {authorHeader}
+              </Link>
+            ) : (
+              <div className="flex items-center gap-3">{authorHeader}</div>
+            )}
 
             {isOwner ? (
               <div className="flex flex-col gap-3">

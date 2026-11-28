@@ -1,4 +1,5 @@
 import type {
+  CategoryDto,
   ExchangeFormat,
   ListingsParams,
   PostType,
@@ -102,6 +103,39 @@ export function parseNumberParam(value: string | null): number | undefined {
   const parsed = Number(value);
 
   return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+export function buildCategorySlugMap(
+  categories: CategoryDto[],
+): Map<string, number> {
+  const map = new Map<string, number>();
+
+  const walk = (items: CategoryDto[]) => {
+    for (const item of items) {
+      if (item.slug && item.id !== undefined) {
+        map.set(item.slug, item.id);
+      }
+
+      if (item.subCategories) {
+        walk(item.subCategories);
+      }
+    }
+  };
+
+  walk(categories);
+
+  return map;
+}
+
+export function resolveCategoryId(
+  value: string | null,
+  categorySlugToId?: Map<string, number>,
+): number | undefined {
+  if (!value) {
+    return undefined;
+  }
+
+  return parseNumberParam(value) ?? categorySlugToId?.get(value);
 }
 
 export function parseSortParam(value: string | null): CatalogSort {
