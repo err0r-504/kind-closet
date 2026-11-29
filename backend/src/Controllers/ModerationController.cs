@@ -40,6 +40,7 @@ public class ModerationController(AppDbContext db) : ControllerBase
         if (listing == null) return NotFound();
 
         listing.Status = ListingStatus.Cancelled;
+        listing.ModerationComment = request.Reason;
         
         await db.SaveChangesAsync(ct);
         return Ok();
