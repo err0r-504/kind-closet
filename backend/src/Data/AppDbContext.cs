@@ -17,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Complaint> Complaints => Set<Complaint>();
     public DbSet<Article> Articles => Set<Article>();
+    public DbSet<PointTransaction> PointTransactions => Set<PointTransaction>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -174,6 +175,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.HasKey(a => a.Id);
             e.HasIndex(a => a.Slug).IsUnique();
+        });
+        
+        // PointTransaction
+        modelBuilder.Entity<PointTransaction>(entity =>
+        {
+            entity.HasKey(pt => pt.Id);
+
+            entity.HasIndex(pt => new { pt.UserId, pt.CreatedAt });
+
+            entity.HasOne(pt => pt.User)
+                .WithMany(u => u.PointTransactions)
+                .HasForeignKey(pt => pt.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(pt => pt.Transfer)
+                .WithMany()
+                .HasForeignKey(pt => pt.TransferId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

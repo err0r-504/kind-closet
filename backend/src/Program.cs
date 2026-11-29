@@ -136,6 +136,13 @@ builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 
 var app = builder.Build();
 
+// Автомиграции при старте сервиса
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+}
+
 // Pipeline: Swagger JSON + Scalar UI
 if (app.Environment.IsDevelopment())
 {

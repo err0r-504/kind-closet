@@ -35,6 +35,11 @@ public class User
     public int PointsBalance { get; set; } = 0;
     public decimal Rating { get; set; } = 5.0m;
     
+    public bool IsDeleted { get; set; } = false;
+    public DateTime? DeletedAt { get; set; }
+
+    public ICollection<PointTransaction> PointTransactions { get; set; } = new List<PointTransaction>();
+    
     // Агрегаты эко-трекера
     public decimal SavedKgTotal { get; set; } = 0m;
     public decimal SavedCo2Total { get; set; } = 0m;

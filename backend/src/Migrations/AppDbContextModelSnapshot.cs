@@ -59,7 +59,7 @@ namespace kind_closet.Migrations
                     b.HasIndex("Slug")
                         .IsUnique();
 
-                    b.ToTable("Article");
+                    b.ToTable("Articles");
                 });
 
             modelBuilder.Entity("kind_closet.Models.Entities.Category", b =>
@@ -134,7 +134,7 @@ namespace kind_closet.Migrations
 
                     b.HasIndex("ThreadId");
 
-                    b.ToTable("ChatMessage");
+                    b.ToTable("ChatMessages");
                 });
 
             modelBuilder.Entity("kind_closet.Models.Entities.ChatThread", b =>
@@ -163,7 +163,7 @@ namespace kind_closet.Migrations
 
                     b.HasIndex("SellerId");
 
-                    b.ToTable("ChatThread");
+                    b.ToTable("ChatThreads");
                 });
 
             modelBuilder.Entity("kind_closet.Models.Entities.Complaint", b =>
@@ -197,7 +197,7 @@ namespace kind_closet.Migrations
 
                     b.HasIndex("ReporterId");
 
-                    b.ToTable("Complaint");
+                    b.ToTable("Complaints");
                 });
 
             modelBuilder.Entity("kind_closet.Models.Entities.ExchangePoint", b =>
@@ -281,7 +281,7 @@ namespace kind_closet.Migrations
 
                     b.HasKey("UserId", "EntityType", "EntityId");
 
-                    b.ToTable("Favorite");
+                    b.ToTable("Favorites");
                 });
 
             modelBuilder.Entity("kind_closet.Models.Entities.Listing", b =>
@@ -408,6 +408,41 @@ namespace kind_closet.Migrations
                     b.ToTable("ListingImages");
                 });
 
+            modelBuilder.Entity("kind_closet.Models.Entities.PointTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<Guid?>("TransferId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TransferId");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("PointTransactions");
+                });
+
             modelBuilder.Entity("kind_closet.Models.Entities.Review", b =>
                 {
                     b.Property<Guid>("Id")
@@ -443,7 +478,7 @@ namespace kind_closet.Migrations
                     b.HasIndex("TransferId")
                         .IsUnique();
 
-                    b.ToTable("Review");
+                    b.ToTable("Reviews");
                 });
 
             modelBuilder.Entity("kind_closet.Models.Entities.Transfer", b =>
@@ -521,9 +556,15 @@ namespace kind_closet.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Email")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean");
 
                     b.Property<bool>("IsEmailConfirmed")
                         .HasColumnType("boolean");
@@ -714,6 +755,24 @@ namespace kind_closet.Migrations
                     b.Navigation("Listing");
                 });
 
+            modelBuilder.Entity("kind_closet.Models.Entities.PointTransaction", b =>
+                {
+                    b.HasOne("kind_closet.Models.Entities.Transfer", "Transfer")
+                        .WithMany()
+                        .HasForeignKey("TransferId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("kind_closet.Models.Entities.User", "User")
+                        .WithMany("PointTransactions")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Transfer");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("kind_closet.Models.Entities.Review", b =>
                 {
                     b.HasOne("kind_closet.Models.Entities.User", "Author")
@@ -806,6 +865,8 @@ namespace kind_closet.Migrations
                     b.Navigation("Listings");
 
                     b.Navigation("ManagedPoints");
+
+                    b.Navigation("PointTransactions");
 
                     b.Navigation("ReceivedTransfers");
                 });
