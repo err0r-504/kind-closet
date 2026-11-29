@@ -135,6 +135,9 @@ builder.Services.AddSingleton<IRedisEventPublisher, RedisEventPublisher>();
 builder.Services.AddHostedService<ListingStatusSubscriberService>();
 builder.Services.AddScoped<ITransferService, TransferService>();
 builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+builder.Services.AddScoped<IEmailService, SmtpEmailService>();
+builder.Services.AddScoped<IAuthActionTokenService, RedisAuthActionTokenService>();
+builder.Services.AddHttpClient<IVkOAuthService, VkOAuthService>();
 
 // Validators
 builder.Services.AddFluentValidationAutoValidation();

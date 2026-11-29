@@ -58,3 +58,48 @@ public class OAuthLoginRequestValidator : AbstractValidator<OAuthLoginRequest>
             .WithMessage("Некорректный RedirectUri.");
     }
 }
+
+public class ConfirmEmailRequestValidator : AbstractValidator<ConfirmEmailRequest>
+{
+    public ConfirmEmailRequestValidator()
+    {
+        RuleFor(x => x.Token).NotEmpty().MaximumLength(512);
+    }
+}
+
+public class RequestPasswordResetRequestValidator : AbstractValidator<RequestPasswordResetRequest>
+{
+    public RequestPasswordResetRequestValidator()
+    {
+        RuleFor(x => x.Email).NotEmpty().EmailAddress().MaximumLength(256);
+    }
+}
+
+public class ConfirmPasswordResetRequestValidator : AbstractValidator<ConfirmPasswordResetRequest>
+{
+    public ConfirmPasswordResetRequestValidator()
+    {
+        RuleFor(x => x.Token).NotEmpty().MaximumLength(512);
+        RuleFor(x => x.NewPassword)
+            .NotEmpty()
+            .MinimumLength(8).WithMessage("Пароль должен содержать минимум 8 символов.")
+            .MaximumLength(128);
+    }
+}
+
+public class RequestEmailChangeRequestValidator : AbstractValidator<RequestEmailChangeRequest>
+{
+    public RequestEmailChangeRequestValidator()
+    {
+        RuleFor(x => x.NewEmail).NotEmpty().EmailAddress().MaximumLength(256);
+        RuleFor(x => x.CurrentPassword).MaximumLength(128).When(x => x.CurrentPassword is not null);
+    }
+}
+
+public class ConfirmEmailChangeRequestValidator : AbstractValidator<ConfirmEmailChangeRequest>
+{
+    public ConfirmEmailChangeRequestValidator()
+    {
+        RuleFor(x => x.Token).NotEmpty().MaximumLength(512);
+    }
+}
