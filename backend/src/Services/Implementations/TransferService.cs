@@ -84,6 +84,31 @@ public class TransferService(AppDbContext db, IRedisEventPublisher eventPublishe
             transfer.AwardedPoints = points;
 
             transfer.Giver.PointsBalance += points;
+            
+            db.PointTransactions.Add(new PointTransaction
+            {
+                Id = Guid.NewGuid(),
+                UserId = transfer.GiverId,
+                TransferId = transfer.Id,
+                Amount = points,
+                Type = PointTransactionType.TransferReward,
+                Description = $"Начисление за передачу вещи «{transfer.Listing.Title}»",
+                CreatedAt = DateTime.UtcNow
+            });
+
+            if (transfer.Listing.ExchangeFormat == ExchangeFormat.Points && points > 0)
+            {
+                db.PointTransactions.Add(new PointTransaction
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = transfer.ReceiverId,
+                    TransferId = transfer.Id,
+                    Amount = -points,
+                    Type = PointTransactionType.TransferPayment,
+                    Description = $"Списание за получение вещи «{transfer.Listing.Title}»",
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
 
             if (listing.ExchangeFormat == ExchangeFormat.Points)
                 transfer.Receiver.PointsBalance = Math.Max(0, transfer.Receiver.PointsBalance - points);

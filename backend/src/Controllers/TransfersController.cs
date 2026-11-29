@@ -95,6 +95,9 @@ public class TransfersController(AppDbContext db, ITransferService transferServi
             .AnyAsync(r => r.TransferId == id && r.AuthorId == authorId, ct);
         if (alreadyReviewed)
             return Conflict("Вы уже оставили отзыв по этой передаче.");
+        
+        if (request.Rating is < 1 or > 5)
+            return BadRequest("Оценка должна быть от 1 до 5.");
 
         var targetUserId = transfer.GiverId == authorId ? transfer.ReceiverId : transfer.GiverId;
         var review = new Review
@@ -109,7 +112,20 @@ public class TransfersController(AppDbContext db, ITransferService transferServi
         };
 
         db.Set<Review>().Add(review);
+        
         await db.SaveChangesAsync(ct);
+
+        var targetUser = await db.Users.FirstOrDefaultAsync(u => u.Id == targetUserId, ct);
+        if (targetUser is not null)
+        {
+            var averageRating = await db.Set<Review>()
+                .Where(r => r.TargetUserId == targetUserId)
+                .AverageAsync(r => (decimal)r.Rating, ct);
+
+            targetUser.Rating = Math.Round(averageRating, 2);
+            await db.SaveChangesAsync(ct);
+        }
+
         return Ok();
     }
 

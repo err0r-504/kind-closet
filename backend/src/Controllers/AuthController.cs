@@ -59,6 +59,7 @@ public class AuthController(
         var isEmail = input.Contains('@');
 
         User? user;
+
         if (isEmail)
         {
             user = await db.Users.FirstOrDefaultAsync(u => u.Email == input, ct);
@@ -68,8 +69,8 @@ public class AuthController(
             var normalizedPhone = new string(input.Where(c => char.IsDigit(c) || c == '+').ToArray());
             user = await db.Users.FirstOrDefaultAsync(u => u.Phone == normalizedPhone, ct);
         }
-
-        if (user is null || user.PasswordHash is null || !BCrypt.Net.BCrypt.EnhancedVerify(request.Password, user.PasswordHash))
+        
+        if (user is null || user.IsDeleted || user.PasswordHash is null || !BCrypt.Net.BCrypt.EnhancedVerify(request.Password, user.PasswordHash))
             return Unauthorized("Неверный логин или пароль.");
 
         return Ok(await IssueTokensAsync(user, ct));
@@ -98,8 +99,8 @@ public class AuthController(
             return Unauthorized("Недействительный или истёкший refresh-токен.");
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId.Value, ct);
-        if (user is null)
-            return Unauthorized("Пользователь не найден.");
+        if (user is null || user.IsDeleted)
+            return NotFound("Пользователь не найден.");
 
         return Ok(await IssueTokensAsync(user, ct));
     }

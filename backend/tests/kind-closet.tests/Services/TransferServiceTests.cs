@@ -55,6 +55,12 @@ public class TransferServiceTests
         Assert.Equal(ListingStatus.Completed, listing.Status);
         Assert.Equal(TransferStatus.Completed, transfer.Status);
         Assert.NotNull(transfer.CompletedAt);
+        
+        // Проверка транзакций
+        var tx = Assert.Single(db.PointTransactions);
+        Assert.Equal(giver.Id, tx.UserId);
+        Assert.Equal(10, tx.Amount);
+        Assert.Equal(PointTransactionType.TransferReward, tx.Type);
 
         _pubMock.Verify(
             p => p.PublishStatusChangedAsync(It.IsAny<ListingStatusChangedEvent>()),

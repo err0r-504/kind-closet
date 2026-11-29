@@ -167,4 +167,72 @@ public class TransfersControllerTests
         Assert.IsType<BadRequestObjectResult>(result);
         Assert.Empty(db.Set<Review>());
     }
+    
+    [Fact]
+    public async Task LeaveReview_RatingOutOfRange_ReturnsBadRequest()
+    {
+        await using var db = TestHelper.CreateInMemoryDb();
+        var giverId = Guid.NewGuid();
+        var receiverId = Guid.NewGuid();
+        var transfer = new Transfer
+        {
+            Id = Guid.NewGuid(),
+            ListingId = Guid.NewGuid(),
+            GiverId = giverId,
+            ReceiverId = receiverId,
+            Status = TransferStatus.Completed
+        };
+        db.Transfers.Add(transfer);
+        await db.SaveChangesAsync();
+
+        var controller = new TransfersController(db, _serviceMock.Object);
+        TestHelper.AttachUser(controller, receiverId);
+
+        var result = await controller.LeaveReview(
+            transfer.Id,
+            new TransfersController.ReviewRequest(6, "Слишком много звёзд"),
+            CancellationToken.None);
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.Empty(db.Set<Review>());
+    }
+
+    [Fact]
+    public async Task LeaveReview_ValidReviews_RecalculatesTargetUserAverageRating()
+    {
+        await using var db = TestHelper.CreateInMemoryDb();
+        var giver = new User { Id = Guid.NewGuid(), Name = "Отдающий", City = "Москва", Rating = 5.0m };
+        var receiver1Id = Guid.NewGuid();
+        var receiver2Id = Guid.NewGuid();
+
+        var transfer1 = new Transfer { Id = Guid.NewGuid(), ListingId = Guid.NewGuid(), GiverId = giver.Id, ReceiverId = receiver1Id, Status = TransferStatus.Completed };
+        var transfer2 = new Transfer { Id = Guid.NewGuid(), ListingId = Guid.NewGuid(), GiverId = giver.Id, ReceiverId = receiver2Id, Status = TransferStatus.Completed };
+
+        db.Users.Add(giver);
+        db.Transfers.AddRange(transfer1, transfer2);
+        // Уже существующий отзыв на 4 звезды по первой сделке
+        db.Set<Review>().Add(new Review
+        {
+            Id = Guid.NewGuid(),
+            TransferId = transfer1.Id,
+            AuthorId = receiver1Id,
+            TargetUserId = giver.Id,
+            Rating = 4,
+            Comment = "Хорошо"
+        });
+        await db.SaveChangesAsync();
+
+        var controller = new TransfersController(db, _serviceMock.Object);
+        TestHelper.AttachUser(controller, receiver2Id);
+
+        // Второй отзыв на 5 звёзд -> средний рейтинг должен стать 4.50
+        var result = await controller.LeaveReview(
+            transfer2.Id,
+            new TransfersController.ReviewRequest(5, "Отлично"),
+            CancellationToken.None);
+
+        Assert.IsType<OkResult>(result);
+        var updatedGiver = await db.Users.FindAsync(giver.Id);
+        Assert.Equal(4.50m, updatedGiver!.Rating);
+    }
 }

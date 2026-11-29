@@ -83,6 +83,14 @@
       - S3Storage__SecretKey=${S3_SECRET_KEY:-test-secret-key}
       # Redis
       - ConnectionStrings__Redis=redis:6379
+      # Почта (Mailpit в Docker; если оставить пустым, письма уйдут в лог)
+      - Email__SmtpHost=mailpit
+      - Email__SmtpPort=1025
+      - Email__FromAddress=noreply@kindcloset.ru
+      - Email__FrontendBaseUrl=http://localhost:5173
+      # VK ID OAuth2 (заполни из кабинета id.vk.com/about/business)
+      - OAuth__Vk__ClientId=${VK_CLIENT_ID:-}
+      - OAuth__Vk__ClientSecret=${VK_CLIENT_SECRET:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -90,6 +98,14 @@
         condition: service_started
       s3:
         condition: service_started
+        
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: kind-closet-mailpit
+    restart: always
+    ports:
+      - "1025:1025" # SMTP
+      - "8025:8025" # Web UI для просмотра писем (http://localhost:8025)
 
 volumes:
   postgres_data:

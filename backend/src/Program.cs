@@ -3,7 +3,10 @@ using kind_closet.Data;
 using kind_closet.Hubs;
 using kind_closet.Services.Interfaces;
 using kind_closet.Services.Implementations;
+using kind_closet.Validators;
 using Amazon.S3;
+using FluentValidation;
+using FluentValidation.AspNetCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -40,9 +43,6 @@ builder.Services.AddSingleton<IAmazonS3>(sp =>
     };
     return new AmazonS3Client(s3Config["AccessKey"], s3Config["SecretKey"], config);
 });
-
-// Регистрация нашего сервиса
-builder.Services.AddScoped<IImageService, ImageService>();
 
 // SignalR
 builder.Services.AddSignalR();
@@ -129,10 +129,17 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
     return ConnectionMultiplexer.Connect(options);
 });
 
+// Services
+builder.Services.AddScoped<IImageService, ImageService>();
 builder.Services.AddSingleton<IRedisEventPublisher, RedisEventPublisher>();
 builder.Services.AddHostedService<ListingStatusSubscriberService>();
 builder.Services.AddScoped<ITransferService, TransferService>();
 builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+
+// Validators
+builder.Services.AddFluentValidationAutoValidation();
+builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>();
+builder.Services.AddSingleton<IInputSanitizer, InputSanitizer>();
 
 var app = builder.Build();
 
@@ -140,7 +147,12 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await db.Database.MigrateAsync();
+    if (db.Database.IsRelational())
+    {
+        await db.Database.MigrateAsync();
+    }
+
+    await DbSeeder.SeedAsync(db);
 }
 
 // Pipeline: Swagger JSON + Scalar UI
