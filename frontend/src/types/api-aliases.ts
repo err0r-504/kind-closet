@@ -93,7 +93,7 @@ export type AuthTokensResponse = ApiSchema<"AuthTokensResponse">;
 /** OAuth-провайдер (0 — Google, 1 — VK, 2 — Яндекс). */
 export type OAuthProvider = ApiSchema<"OAuthProvider">;
 
-/** Роль пользователя (1 — User, 2 — Moderator, 3 — PointOrganizer и т.д.). */
+/** Роль пользователя (1 — User, 2 — Organizer, 3 — Volunteer, 4 — Moderator, 5 — Admin, 6 — Partner). */
 export type UserRole = ApiSchema<"UserRole">;
 
 // Пользователи
@@ -132,7 +132,7 @@ export type UpdateListingRequest = ApiSchema<"UpdateListingRequest">;
 /** Тело запроса жалобы на объявление (`POST /api/v1/listings/{id}/report`). */
 export type ReportRequest = ApiSchema<"ReportRequest">;
 
-/** Статус объявления (1 — Draft, 2 — OnModeration, 3 — Active и т.д.). */
+/** Статус объявления (1 — Draft, 2 — Published, …, 7 — OnModeration, 8 — Rejected). */
 export type ListingStatus = ApiSchema<"ListingStatus">;
 
 /** Тип объявления (1 — Give, 2 — Exchange, 3 — Wanted и т.д.). */
@@ -180,6 +180,25 @@ export type TransferStatus = ApiSchema<"TransferStatus">;
 /** Тело запроса отклонения объявления (`PATCH .../moderation/listings/{id}/reject`). */
 export type RejectListingRequest = ApiSchema<"RejectListingRequest">;
 
+/**
+ * Карточка объявления в очереди модерации (`GET /api/v1/moderation/listings`).
+ * Ответ пока не описан в Swagger, поэтому структура зафиксирована здесь
+ * на основе `ListingCardDto` с дополнительными полями модерации.
+ */
+export type ModerationListingDto = ListingCardDto & {
+  authorName?: string | null;
+  moderationComment?: string | null;
+};
+
+/** Параметры строки запроса очереди модерации (`GET /api/v1/moderation/listings`). */
+export type ModerationListingsParams = ApiQuery<
+  "/api/v1/moderation/listings",
+  "get"
+>;
+
+/** Список объявлений в очереди модерации (`GET /api/v1/moderation/listings`). */
+export type ModerationListingsResponse = ModerationListingDto[];
+
 // Избранное
 
 /** Тело запроса добавления в избранное (`POST /api/v1/favorites`). */
@@ -194,6 +213,23 @@ export type UploadedMediaDto = ApiSchema<"UploadedMediaDto">;
 
 /** Параметры строки запроса каталога объявлений (`GET /api/v1/listings`). */
 export type ListingsParams = ApiQuery<"/api/v1/listings", "get">;
+
+/**
+ * Страница объявлений в ответе `GET /api/v1/listings`.
+ * Бэкенд отдаёт объект-обёртку с массивом `items`, а не «голый» массив,
+ * поэтому тип зафиксирован здесь вручную (ответ не описан в Swagger).
+ */
+export type PaginatedListingsResponse = {
+  /** Format: int32 */
+  totalCount?: number;
+  /** Format: int32 */
+  page?: number;
+  /** Format: int32 */
+  pageSize?: number;
+  /** Format: int32 */
+  totalPages?: number;
+  items?: ListingCardDto[] | null;
+};
 
 /** Список карточек объявлений каталога (`GET /api/v1/listings`). */
 export type ListingsResponse = ListingCardDto[];

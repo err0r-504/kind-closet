@@ -30,7 +30,8 @@ import {
 import { getApiErrorMessage } from "@/lib/getApiErrorMessage";
 import {
   DEFAULT_EXPIRE_DAYS,
-  EXCHANGE_FORMAT_DIRECT,
+  EXCHANGE_FORMAT_CHARITY,
+  EXCHANGE_FORMAT_FREE,
   EXCHANGE_FORMAT_OPTIONS,
   EXCHANGE_FORMAT_POINTS,
   EXPIRE_DAY_PRESETS,
@@ -69,7 +70,7 @@ const emptyDefaults: ListingFormValues = {
   description: "",
   condition: ITEM_CONDITION_OPTIONS[1].value,
   dimensions: "",
-  exchangeFormat: EXCHANGE_FORMAT_DIRECT,
+  exchangeFormat: EXCHANGE_FORMAT_FREE,
   pointsPrice: 0,
   city: "",
   locationMode: "personal",
@@ -219,7 +220,7 @@ export function ListingFormPage() {
       description: listing.description ?? "",
       condition: listing.condition ?? emptyDefaults.condition,
       dimensions: listing.dimensions ?? "",
-      exchangeFormat: listing.exchangeFormat ?? EXCHANGE_FORMAT_DIRECT,
+      exchangeFormat: listing.exchangeFormat ?? EXCHANGE_FORMAT_FREE,
       pointsPrice: listing.pointsPrice ?? 0,
       city: listing.city ?? "",
       locationMode: listing.exchangePointId ? "point" : "personal",
@@ -497,10 +498,10 @@ export function ListingFormPage() {
             />
           )}
 
-          {exchangeFormat === EXCHANGE_FORMAT_DIRECT && (
+          {exchangeFormat === EXCHANGE_FORMAT_CHARITY && (
             <p className="rounded-2xl border border-[#EDE4D8] bg-[#FBF6EE] p-4 text-sm text-foreground/80">
-              Прямой обмен — вещь передаётся бесплатно. Если передаёте её на
-              благотворительной основе, напишите об этом в описании.
+              Вещь передаётся на благотворительной основе — получателю не нужно
+              тратить баллы. Расскажите об этом в описании.
             </p>
           )}
         </ListingFormSection>
@@ -578,8 +579,7 @@ export function ListingFormPage() {
               Координаты (необязательно)
             </summary>
             <p className="mt-1 mb-3 text-xs text-muted-foreground">
-              Карта на Yandex Maps появится позже — пока координаты можно указать
-              вручную.
+              Yandex Maps появится позже — пока укажите координаты вручную.
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
               <ListingTextField
@@ -618,7 +618,9 @@ export function ListingFormPage() {
                 }
                 onClick={() => {
                   setShowCustomExpire(false);
-                  setValue("expireDays", preset.value, { shouldValidate: true });
+                  setValue("expireDays", preset.value, {
+                    shouldValidate: true,
+                  });
                 }}
                 className="h-10 px-4 text-sm font-semibold"
               >
@@ -770,7 +772,9 @@ export function ListingFormPage() {
             size="lg"
             disabled={isPending}
             onClick={() =>
-              navigate(isEditMode && id ? `/listings/${id}` : "/profile/listings")
+              navigate(
+                isEditMode && id ? `/listings/${id}` : "/profile/listings",
+              )
             }
             className="h-11 px-6 text-sm font-semibold"
           >
@@ -791,4 +795,3 @@ export function ListingFormPage() {
     </div>
   );
 }
-

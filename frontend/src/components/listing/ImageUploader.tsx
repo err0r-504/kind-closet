@@ -439,9 +439,7 @@ function ImageUploader({
         <p className="text-sm font-medium text-foreground">
           {canAddMore ? "Перетащите фото сюда" : "Достигнут лимит фото"}
         </p>
-        <p className="text-xs text-muted-foreground">
-          JPG, PNG или WebP. Сжатие выполняется на устройстве.
-        </p>
+        <p className="text-xs text-muted-foreground">JPG, PNG или WebP</p>
 
         <Button
           type="button"
@@ -467,8 +465,8 @@ function ImageUploader({
 
       {isMultiple && minCount > 0 && (
         <p className="text-xs text-muted-foreground">
-          От {minCount} до {maxCount} фото. Первое фото — обложка; перетащите
-          фото, чтобы изменить порядок.
+          От {minCount} до {maxCount} фото. Перетащите фото, чтобы изменить
+          порядок.
         </p>
       )}
 

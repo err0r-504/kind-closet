@@ -134,8 +134,7 @@ export function ArticlesPage() {
       <div className="mb-6 flex flex-col gap-2">
         <h1 className="text-3xl font-bold text-foreground">Полезное</h1>
         <p className="text-base text-muted-foreground">
-          Статьи и инструкции о подготовке, сортировке и уходе за вещами, а
-          также об осознанном потреблении.
+          Статьи и инструкции о подготовке, сортировке и уходе за вещами
         </p>
       </div>
 
@@ -228,5 +227,4 @@ export function ArticlesPage() {
       )}
     </div>
   );
-
 }

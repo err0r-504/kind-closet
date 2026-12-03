@@ -738,14 +738,30 @@
             "name": "PostType",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/PostType"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/PostType"
+              }
             }
           },
           {
             "name": "ExchangeFormat",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/ExchangeFormat"
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ExchangeFormat"
+              }
+            }
+          },
+          {
+            "name": "Condition",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/ItemCondition"
+              }
             }
           },
           {
@@ -1921,7 +1937,7 @@
         "additionalProperties": false
       },
       "ListingStatus": {
-        "enum": [1, 2, 3, 4, 5, 6],
+        "enum": [1, 2, 3, 4, 5, 6, 7, 8],
         "type": "integer",
         "format": "int32"
       },

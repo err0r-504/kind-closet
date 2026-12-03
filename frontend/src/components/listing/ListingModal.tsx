@@ -1,13 +1,17 @@
+import { useMemo } from "react";
+
 import { Dialog } from "@base-ui/react/dialog";
 import { X as XIcon } from "lucide-react";
 import { useNavigate } from "react-router";
 
 import emptyProfilePic from "@/assets/images/empty-profile-pic.png";
-import mapPlaceholder from "@/assets/images/placeholder-for-map.png";
+import { ListingLocationMap } from "@/components/map/ListingLocationMap";
 import { ListingGallery } from "@/components/listing/ListingGallery";
+import { FavoriteButton } from "@/components/listing/FavoriteButton";
 import type { Listing, ListingStatus } from "@/components/listing/types";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { resolveListingCoordinates } from "@/lib/mapDefaults";
 import { cn } from "@/lib/utils";
 
 type ListingModalProps = {
@@ -38,6 +42,18 @@ function StatusBadge({ status }: { status: ListingStatus }) {
 
 function ListingModal({ listing, onClose }: ListingModalProps) {
   const navigate = useNavigate();
+
+  const coordinates = useMemo(
+    () =>
+      listing
+        ? (listing.coordinates ??
+          resolveListingCoordinates({
+            city: listing.address.city,
+            seed: listing.id ?? listing.title,
+          }))
+        : resolveListingCoordinates({}),
+    [listing],
+  );
 
   const addressRows = listing
     ? [
@@ -138,13 +154,13 @@ function ListingModal({ listing, onClose }: ListingModalProps) {
                   </h3>
 
                   <div className="flex flex-col gap-4 md:flex-row">
-                    <div className="min-h-[120px] w-full overflow-hidden rounded-2xl border border-[#EDE4D8] md:w-[60%]">
-                      <img
-                        src={mapPlaceholder}
-                        alt="Карта расположения вещи"
-                        className="size-full object-cover"
-                      />
-                    </div>
+                    <ListingLocationMap
+                      coordinates={coordinates}
+                      title={listing.title}
+                      city={listing.address.city}
+                      address={listing.address.street}
+                      className="min-h-[120px] w-full md:w-[60%]"
+                    />
 
                     <div className="flex flex-1 flex-col gap-2 rounded-2xl border border-[#EDE4D8] bg-[#F7EFE4] p-3 shadow-[0px_2px_10px_rgba(0,0,0,0.12)]">
                       <h4 className="text-center text-sm font-semibold text-foreground">
@@ -193,14 +209,12 @@ function ListingModal({ listing, onClose }: ListingModalProps) {
                   >
                     Написать
                   </Button>
-                  <Button
-                    type="button"
-                    variant="brown"
-                    size="lg"
+                  <FavoriteButton
+                    entityType="listing"
+                    entityId={listing.id ?? ""}
+                    withLabel
                     className="h-9 min-w-[150px] text-sm font-semibold"
-                  >
-                    В избранное
-                  </Button>
+                  />
                 </div>
               </div>
             )}

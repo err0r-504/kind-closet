@@ -2,6 +2,7 @@ import type {
   ArticlesParams,
   ExchangePointsParams,
   ListingsParams,
+  ModerationListingsParams,
   TransferStatus,
 } from "@/types/api-aliases";
 
@@ -33,6 +34,11 @@ export const queryKeys = {
   transfers: {
     all: () => ["transfers"] as const,
     detail: (id: string) => ["transfers", "detail", id] as const,
+  },
+  moderation: {
+    all: () => ["moderation"] as const,
+    listings: (params?: ModerationListingsParams) =>
+      ["moderation", "listings", params ?? {}] as const,
   },
   users: {
     all: () => ["users"] as const,

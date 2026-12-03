@@ -25,6 +25,58 @@ export function resolveCityCenter(city?: string | null): MapCoordinates {
   );
 }
 
+const SIMULATED_COORDINATE_RADIUS = 0.02;
+
+function hashSeed(value: string): number {
+  let hash = 2166136261;
+
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  return hash >>> 0;
+}
+
+export type ListingCoordinatesInput = {
+  latitude?: number | null;
+  longitude?: number | null;
+  city?: string | null;
+  seed?: string | null;
+};
+
+export function resolveListingCoordinates({
+  latitude,
+  longitude,
+  city,
+  seed,
+}: ListingCoordinatesInput): MapCoordinates {
+  const realCoordinates = toMapCoordinates(latitude, longitude);
+
+  if (realCoordinates) {
+    return realCoordinates;
+  }
+
+  const [baseLongitude, baseLatitude] = resolveCityCenter(city);
+  const hash = hashSeed(seed ?? city ?? DEFAULT_CITY);
+  const latitudeRatio = (hash & 0xffff) / 0xffff - 0.5;
+  const longitudeRatio = ((hash >>> 16) & 0xffff) / 0xffff - 0.5;
+
+  return [
+    Number(
+      (
+        baseLongitude +
+        longitudeRatio * 2 * SIMULATED_COORDINATE_RADIUS
+      ).toFixed(6),
+    ),
+    Number(
+      (baseLatitude + latitudeRatio * 2 * SIMULATED_COORDINATE_RADIUS).toFixed(
+        6,
+      ),
+    ),
+  ];
+}
+
 export function toMapCoordinates(
   latitude?: number | null,
   longitude?: number | null,

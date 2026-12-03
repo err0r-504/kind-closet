@@ -4,6 +4,7 @@ import emptyHeart from "@/assets/icons/empty-heart.svg";
 import filledHeart from "@/assets/icons/filled-heart.svg";
 import { FavoriteButton } from "@/components/listing/FavoriteButton";
 import type { FavoriteEntityType } from "@/lib/favorites";
+import type { PostTypeBadgeStyle } from "@/lib/postTypeBadge";
 import { cn } from "@/lib/utils";
 
 type ListingCardProps = {
@@ -13,6 +14,7 @@ type ListingCardProps = {
   favorite?: boolean;
   entityType?: FavoriteEntityType;
   entityId?: string;
+  typeBadge?: PostTypeBadgeStyle;
   onClick?: () => void;
   className?: string;
 };
@@ -24,6 +26,7 @@ function ListingCard({
   favorite = false,
   entityType,
   entityId,
+  typeBadge,
   onClick,
   className,
 }: ListingCardProps) {
@@ -63,33 +66,47 @@ function ListingCard({
           {description}
         </p>
 
-        <div className="mt-auto flex justify-end pt-2">
-          {entityType && entityId ? (
-            <FavoriteButton entityType={entityType} entityId={entityId} />
-          ) : (
-            <button
-              type="button"
-              aria-pressed={isFavorite}
-              aria-label={
-                isFavorite ? "Убрать из избранного" : "Добавить в избранное"
-              }
-              onClick={(event) => {
-                event.stopPropagation();
-                setIsFavorite((prev) => !prev);
+        <div className="mt-auto flex items-end gap-2 pt-2">
+          {typeBadge ? (
+            <span
+              className="inline-flex items-center rounded-[10px] px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+              style={{
+                color: typeBadge.color,
+                backgroundColor: typeBadge.backgroundColor,
               }}
-              className={cn(
-                "flex size-10 items-center justify-center rounded-[10px] border border-[#947872] transition-colors",
-                isFavorite ? "bg-[#F0E2E2]" : "bg-transparent",
-              )}
             >
-              <img
-                src={isFavorite ? filledHeart : emptyHeart}
-                alt=""
-                aria-hidden
-                className="size-6"
-              />
-            </button>
-          )}
+              {typeBadge.label}
+            </span>
+          ) : null}
+
+          <div className="ml-auto">
+            {entityType && entityId ? (
+              <FavoriteButton entityType={entityType} entityId={entityId} />
+            ) : (
+              <button
+                type="button"
+                aria-pressed={isFavorite}
+                aria-label={
+                  isFavorite ? "Убрать из избранного" : "Добавить в избранное"
+                }
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setIsFavorite((prev) => !prev);
+                }}
+                className={cn(
+                  "flex size-10 items-center justify-center rounded-[10px] border border-[#947872] transition-colors",
+                  isFavorite ? "bg-[#F0E2E2]" : "bg-transparent",
+                )}
+              >
+                <img
+                  src={isFavorite ? filledHeart : emptyHeart}
+                  alt=""
+                  aria-hidden
+                  className="size-6"
+                />
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </article>

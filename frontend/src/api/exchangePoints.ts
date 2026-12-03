@@ -2,6 +2,8 @@ import type {
   ExchangePointDetailsDto,
   ExchangePointMarkerDto,
   ExchangePointsParams,
+  InventoryOperationRequest,
+  UpdatePointRequest,
 } from "@/types/api-aliases";
 import { apiClient } from "./client";
 
@@ -26,4 +28,31 @@ export async function getExchangePointById(
   );
 
   return data;
+}
+
+export async function updateExchangePoint(
+  id: string,
+  data: UpdatePointRequest,
+): Promise<void> {
+  await apiClient.patch<void>(`${EXCHANGE_POINTS_ENDPOINT}/${id}`, data);
+}
+
+export async function acceptInventory(
+  id: string,
+  data: InventoryOperationRequest,
+): Promise<void> {
+  await apiClient.post<void>(
+    `${EXCHANGE_POINTS_ENDPOINT}/${id}/inventory/accept`,
+    data,
+  );
+}
+
+export async function issueInventory(
+  id: string,
+  data: InventoryOperationRequest,
+): Promise<void> {
+  await apiClient.post<void>(
+    `${EXCHANGE_POINTS_ENDPOINT}/${id}/inventory/issue`,
+    data,
+  );
 }

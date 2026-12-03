@@ -20,10 +20,10 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 
 import emptyProfilePic from "@/assets/images/empty-profile-pic.png";
-import mapPlaceholder from "@/assets/images/placeholder-for-map.png";
 import placeholderImage from "@/assets/images/placeholder-image.png";
 import { FavoriteButton } from "@/components/listing/FavoriteButton";
 import { ListingGallery } from "@/components/listing/ListingGallery";
+import { ListingLocationMap } from "@/components/map/ListingLocationMap";
 import { ReportDialog } from "@/components/listing/ReportDialog";
 import { RespondDialog } from "@/components/listing/RespondDialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -45,6 +45,7 @@ import {
 } from "@/lib/catalogFilters";
 import { getApiErrorMessage } from "@/lib/getApiErrorMessage";
 import { isModerationStatus, listingStatusLabel } from "@/lib/listingStatus";
+import { resolveListingCoordinates } from "@/lib/mapDefaults";
 import { cn } from "@/lib/utils";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -185,6 +186,17 @@ export function ListingPage() {
 
     return images.length > 0 ? images : [placeholderImage];
   }, [listing?.images]);
+
+  const listingCoordinates = useMemo(
+    () =>
+      resolveListingCoordinates({
+        latitude: listing?.latitude,
+        longitude: listing?.longitude,
+        city: listing?.city,
+        seed: listing?.id,
+      }),
+    [listing?.latitude, listing?.longitude, listing?.city, listing?.id],
+  );
 
   const notFound =
     isError && isAxiosError(error) && error.response?.status === 404;
@@ -427,13 +439,13 @@ export function ListingPage() {
             </h2>
 
             <div className="flex flex-col gap-4 md:flex-row">
-              <div className="min-h-[180px] w-full overflow-hidden rounded-2xl border border-[#EDE4D8] md:w-[60%]">
-                <img
-                  src={mapPlaceholder}
-                  alt="Карта расположения вещи"
-                  className="size-full object-cover"
-                />
-              </div>
+              <ListingLocationMap
+                coordinates={listingCoordinates}
+                title={title}
+                city={listing.city}
+                address={listing.address}
+                className="min-h-[180px] w-full md:w-[60%]"
+              />
 
               <div className="flex flex-1 flex-col gap-2 rounded-2xl border border-[#EDE4D8] bg-[#F7EFE4] p-4 shadow-[0px_2px_10px_rgba(0,0,0,0.12)]">
                 <h3 className="text-sm font-semibold text-foreground">Адрес</h3>

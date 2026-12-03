@@ -6,27 +6,30 @@ export const POST_TYPE_VALUES = [1, 2, 3, 4] as const;
 export const ITEM_CONDITION_VALUES = [1, 2, 3] as const;
 export const EXCHANGE_FORMAT_VALUES = [1, 2, 3] as const;
 
-export const EXCHANGE_FORMAT_POINTS = 1;
-export const EXCHANGE_FORMAT_DIRECT = 2;
-export const EXCHANGE_FORMAT_BOTH = 3;
+// (1 — Free, 2 — Points, 3 — Charity)
+export const EXCHANGE_FORMAT_FREE = 1;
+export const EXCHANGE_FORMAT_POINTS = 2;
+export const EXCHANGE_FORMAT_CHARITY = 3;
 
+// (1 — Give, 2 — Seek, 3 — Lend, 4 — Borrow)
 export const POST_TYPE_OPTIONS = [
   { value: 1, label: "Отдам" },
-  { value: 2, label: "Обмен" },
-  { value: 3, label: "Ищу" },
-  { value: 4, label: "Одолжу" },
+  { value: 2, label: "Ищу" },
+  { value: 3, label: "Одолжу" },
+  { value: 4, label: "Возьму" },
 ] as const;
 
+// (1 — New, 2 — Excellent, 3 — Good)
 export const ITEM_CONDITION_OPTIONS = [
   { value: 1, label: "Новое" },
-  { value: 2, label: "Б/у (хорошее)" },
-  { value: 3, label: "Б/у (отличное)" },
+  { value: 2, label: "Отличное" },
+  { value: 3, label: "Хорошее" },
 ] as const;
 
 export const EXCHANGE_FORMAT_OPTIONS = [
-  { value: EXCHANGE_FORMAT_POINTS, label: "За баллы" },
-  { value: EXCHANGE_FORMAT_DIRECT, label: "Прямой обмен" },
-  { value: EXCHANGE_FORMAT_BOTH, label: "Обмен или за баллы" },
+  { value: EXCHANGE_FORMAT_FREE, label: "Бесплатно" },
+  { value: EXCHANGE_FORMAT_POINTS, label: "По балльной системе" },
+  { value: EXCHANGE_FORMAT_CHARITY, label: "На благотворительной основе" },
 ] as const;
 
 export const EXPIRE_DAY_PRESETS = [

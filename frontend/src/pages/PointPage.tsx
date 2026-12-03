@@ -1,7 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from "react";
 import { isAxiosError } from "axios";
 import { Link, useNavigate, useParams } from "react-router";
-import { ArrowLeft, Clock, Locate, MapPin, Phone } from "lucide-react";
+import { ArrowLeft, Clock, Locate, MapPin, Phone, Store } from "lucide-react";
 
 import placeholderImage from "@/assets/images/placeholder-image.png";
 import { ListingCard } from "@/components/catalog/ListingCard";
@@ -14,7 +14,9 @@ import { useExchangePointQuery } from "@/hooks/useExchangePoints";
 import { exchangeFormatLabel } from "@/lib/catalogFilters";
 import { toMapCoordinates } from "@/lib/mapDefaults";
 import { pointStatusLabel } from "@/lib/mapFilters";
+import { isPointStaffRole } from "@/lib/userRoles";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/store/authStore";
 import type {
   CategoryDto,
   ExchangePointDetailsDto,
@@ -352,6 +354,8 @@ function PointErrorState({
 export function PointPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
+  const role = useAuthStore((state) => state.user?.role);
+  const canManagePoint = isPointStaffRole(role);
   const pointQuery = useExchangePointQuery(id);
   const categoriesQuery = useCategoriesQuery();
 
@@ -474,6 +478,17 @@ export function PointPage() {
             >
               <Phone className="size-4" aria-hidden />
               Связаться с пунктом
+            </Button>
+          )}
+
+          {point.id && canManagePoint && (
+            <Button
+              variant="blue"
+              className="h-10 px-4 text-sm font-semibold"
+              render={<Link to={`/point?id=${point.id}`} />}
+            >
+              <Store className="size-4" aria-hidden />
+              Управлять точкой
             </Button>
           )}
 

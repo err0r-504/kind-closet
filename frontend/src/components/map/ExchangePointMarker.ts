@@ -7,7 +7,7 @@ import type { YandexMapsApi } from "@/lib/yandexMaps/loadMap";
 export type ExchangePointMarkerOptions = {
   selected?: boolean;
   onSelect?: (point: ExchangePointMarkerDto) => void;
-  source: string;
+  source?: string;
   zIndex?: number;
 };
 
@@ -111,7 +111,7 @@ export function createExchangePointMarker(
   return new api.YMapMarker(
     {
       coordinates,
-      source: options.source,
+      ...(options.source ? { source: options.source } : {}),
       zIndex: options.zIndex ?? 100,
       properties: { pointId: point.id },
     },

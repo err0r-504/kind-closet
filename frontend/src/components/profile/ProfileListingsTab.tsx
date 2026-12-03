@@ -36,7 +36,7 @@ function ProfileListingsTab() {
   });
 
   const listings = useMemo<OwnedListingCard[]>(() => {
-    const items = (data ?? []) as OwnedListingCard[];
+    const items = Array.isArray(data) ? (data as OwnedListingCard[]) : [];
 
     if (!currentUserId) {
       return [];

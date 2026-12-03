@@ -4,6 +4,7 @@ import type {
   ListingImageDto,
   ListingsParams,
   ListingsResponse,
+  PaginatedListingsResponse,
   ReportRequest,
   RespondToListingRequest,
   TransferDto,
@@ -17,11 +18,12 @@ const LISTINGS_ENDPOINT = "/api/v1/listings";
 export async function getListings(
   params?: ListingsParams,
 ): Promise<ListingsResponse> {
-  const { data } = await apiClient.get<ListingsResponse>(LISTINGS_ENDPOINT, {
-    params,
-  });
+  const { data } = await apiClient.get<PaginatedListingsResponse>(
+    LISTINGS_ENDPOINT,
+    { params, paramsSerializer: { indexes: null } },
+  );
 
-  return data;
+  return data?.items ?? [];
 }
 
 export async function getListingById(id: string): Promise<ListingDetailsDto> {

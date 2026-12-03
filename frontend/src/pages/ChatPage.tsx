@@ -72,8 +72,7 @@ export function ChatPage() {
         <MessageCircle className="size-10 text-[#CDB894]" aria-hidden />
         <p className="text-lg font-bold text-foreground">Чат скоро появится</p>
         <p className="max-w-[420px] text-sm text-muted-foreground">
-          Переписка находится в разработке. Пока вы можете связаться через
-          карточку объявления.
+          Пока вы можете связаться через карточку объявления.
         </p>
       </div>
     </div>

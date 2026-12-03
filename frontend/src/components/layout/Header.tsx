@@ -15,8 +15,11 @@ const navItems = [
   { label: "Полезное", href: "/articles" },
 ] as const;
 
+const moderationNavItem = { label: "Модерация", href: "/moderation" } as const;
+
 type HeaderProps = {
   isAuthenticated?: boolean;
+  isModerator?: boolean;
   unreadCount?: number;
   avatarUrl?: string;
   className?: string;
@@ -24,10 +27,15 @@ type HeaderProps = {
 
 function Header({
   isAuthenticated = false,
+  isModerator = false,
   unreadCount = 0,
   avatarUrl,
   className,
 }: HeaderProps) {
+  const visibleNavItems = isModerator
+    ? [...navItems, moderationNavItem]
+    : navItems;
+
   return (
     <header className="fixed top-4 right-4 left-4 z-50">
       <div
@@ -48,7 +56,7 @@ function Header({
             className="flex items-center gap-8 justify-self-center"
             aria-label="Основная навигация"
           >
-            {navItems.map((item) => (
+            {visibleNavItems.map((item) => (
               <Link
                 key={item.href}
                 to={item.href}

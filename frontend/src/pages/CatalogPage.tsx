@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 
-import placeholderImage from "@/assets/images/placeholder-image.png";
 import { CatalogEmptyState } from "@/components/catalog/CatalogEmptyState";
 import { CatalogFilters } from "@/components/catalog/CatalogFilters";
 import { CatalogSearchBar } from "@/components/catalog/CatalogSearchBar";
@@ -12,6 +11,7 @@ import type { Listing } from "@/components/listing/types";
 import { Button } from "@/components/ui/button";
 import { useCategoriesQuery } from "@/hooks/useCategories";
 import { useListingsPagesQuery } from "@/hooks/useListings";
+import { catalogCardImage } from "@/lib/catalogImages";
 import {
   buildCategorySlugMap,
   buildListingsQuery,
@@ -27,6 +27,8 @@ import {
   serializeListParam,
   sortOptions,
 } from "@/lib/catalogFilters";
+import { resolveListingCoordinates } from "@/lib/mapDefaults";
+import { postTypeBadge } from "@/lib/postTypeBadge";
 import type { ListingCardDto } from "@/types/api-aliases";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -38,8 +40,8 @@ type UpdateParamsOptions = {
   replace?: boolean;
 };
 
-function listingImage(listing: ListingCardDto): string {
-  return listing.thumbnailUrl || placeholderImage;
+function listingImage(listing: ListingCardDto, index: number): string {
+  return listing.thumbnailUrl || catalogCardImage(index);
 }
 
 function listingSubtitle(listing: ListingCardDto): string {
@@ -48,8 +50,7 @@ function listingSubtitle(listing: ListingCardDto): string {
     .join(" · ");
 }
 
-function toModalListing(listing: ListingCardDto): Listing {
-  const image = listingImage(listing);
+function toModalListing(listing: ListingCardDto, image: string): Listing {
   const subtitle = listingSubtitle(listing);
 
   return {
@@ -75,6 +76,10 @@ function toModalListing(listing: ListingCardDto): Listing {
       building: "—",
       district: "—",
     },
+    coordinates: resolveListingCoordinates({
+      city: listing.city,
+      seed: listing.id,
+    }),
   };
 }
 
@@ -354,12 +359,17 @@ export function CatalogPage() {
               {visibleListings.map((listing, index) => (
                 <ListingCard
                   key={listing.id ?? `listing-${index}`}
-                  image={listingImage(listing)}
+                  image={listingImage(listing, index)}
                   title={listing.title ?? "Без названия"}
                   description={listingSubtitle(listing)}
                   entityType="listing"
                   entityId={listing.id}
-                  onClick={() => setSelectedListing(toModalListing(listing))}
+                  typeBadge={postTypeBadge(listing.postType)}
+                  onClick={() =>
+                    setSelectedListing(
+                      toModalListing(listing, listingImage(listing, index)),
+                    )
+                  }
                 />
               ))}
             </div>

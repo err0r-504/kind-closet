@@ -1,3 +1,5 @@
+import type { MapCoordinates } from "@/lib/mapDefaults";
+
 export type ListingStatusTone = "yellow" | "green";
 
 export type ListingStatus = {
@@ -31,4 +33,5 @@ export type Listing = {
   publishedAt: string;
   owner: ListingOwner;
   address: ListingAddress;
+  coordinates?: MapCoordinates;
 };

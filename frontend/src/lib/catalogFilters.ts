@@ -1,6 +1,7 @@
 import type {
   CategoryDto,
   ExchangeFormat,
+  ItemCondition,
   ListingsParams,
   PostType,
 } from "@/types/api-aliases";
@@ -25,23 +26,26 @@ export type CatalogFilterOption = {
   label: string;
 };
 
+// (1 — New, 2 — Excellent, 3 — Good)
 export const conditionOptions: CatalogFilterOption[] = [
   { value: "1", label: "Новое" },
-  { value: "2", label: "Б/у (хорошее)" },
-  { value: "3", label: "Б/у (отличное)" },
+  { value: "2", label: "Отличное" },
+  { value: "3", label: "Хорошее" },
 ];
 
+// (1 — Free, 2 — Points, 3 — Charity)
 export const formatOptions: CatalogFilterOption[] = [
-  { value: "1", label: "За баллы" },
-  { value: "2", label: "Прямой обмен" },
-  { value: "3", label: "Обмен или за баллы" },
+  { value: "1", label: "Бесплатно" },
+  { value: "2", label: "По балльной системе" },
+  { value: "3", label: "На благотворительной основе" },
 ];
 
+// (1 — Give, 2 — Seek, 3 — Lend, 4 — Borrow)
 export const postTypeOptions: CatalogFilterOption[] = [
   { value: "1", label: "Отдам" },
-  { value: "2", label: "Обмен" },
-  { value: "3", label: "Ищу" },
-  { value: "4", label: "Одолжу" },
+  { value: "2", label: "Ищу" },
+  { value: "3", label: "Одолжу" },
+  { value: "4", label: "Возьму" },
 ];
 
 export const sortOptions: { value: CatalogSort; label: string }[] = [
@@ -50,24 +54,21 @@ export const sortOptions: { value: CatalogSort; label: string }[] = [
   { value: "popular", label: "Популярные" },
 ];
 
-const itemConditionLabels: Record<number, string> = {
-  1: "Новое",
-  2: "Б/у (хорошее)",
-  3: "Б/у (отличное)",
-};
+function toLabelMap(options: CatalogFilterOption[]): Record<number, string> {
+  return options.reduce<Record<number, string>>((acc, option) => {
+    const value = Number(option.value);
 
-const exchangeFormatLabels: Record<number, string> = {
-  1: "За баллы",
-  2: "Прямой обмен",
-  3: "Обмен или за баллы",
-};
+    if (Number.isFinite(value)) {
+      acc[value] = option.label;
+    }
 
-const postTypeLabels: Record<number, string> = {
-  1: "Отдам",
-  2: "Обмен",
-  3: "Ищу",
-  4: "Одолжу",
-};
+    return acc;
+  }, {});
+}
+
+const itemConditionLabels = toLabelMap(conditionOptions);
+const exchangeFormatLabels = toLabelMap(formatOptions);
+const postTypeLabels = toLabelMap(postTypeOptions);
 
 export function itemConditionLabel(value?: number): string | undefined {
   return value === undefined ? undefined : itemConditionLabels[value];
@@ -138,6 +139,12 @@ export function resolveCategoryId(
   return parseNumberParam(value) ?? categorySlugToId?.get(value);
 }
 
+function parseNumericList(values: string[]): number[] {
+  return values
+    .map((value) => parseNumberParam(value))
+    .filter((value): value is number => value !== undefined);
+}
+
 export function parseSortParam(value: string | null): CatalogSort {
   return sortOptions.some((option) => option.value === value)
     ? (value as CatalogSort)
@@ -194,14 +201,19 @@ export function buildListingsQuery(
     params.CategoryId = categoryId;
   }
 
-  const format = parseNumberParam(filters.format[0] ?? null);
-  if (format !== undefined) {
-    params.ExchangeFormat = format as ExchangeFormat;
+  const exchangeFormats = parseNumericList(filters.format);
+  if (exchangeFormats.length > 0) {
+    params.ExchangeFormat = exchangeFormats as ExchangeFormat[];
   }
 
-  const postType = parseNumberParam(filters.postType[0] ?? null);
-  if (postType !== undefined) {
-    params.PostType = postType as PostType;
+  const postTypes = parseNumericList(filters.postType);
+  if (postTypes.length > 0) {
+    params.PostType = postTypes as PostType[];
+  }
+
+  const conditions = parseNumericList(filters.condition);
+  if (conditions.length > 0) {
+    params.Condition = conditions as ItemCondition[];
   }
 
   return params;

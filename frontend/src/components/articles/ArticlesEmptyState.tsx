@@ -53,8 +53,7 @@ function ArticlesEmptyState({
               Материалы готовятся
             </p>
             <p className="text-sm text-muted-foreground">
-              Мы уже работаем над полезными статьями. А пока загляните в
-              каталог.
+              А пока загляните в каталог.
             </p>
           </div>
 

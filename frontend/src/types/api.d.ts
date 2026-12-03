@@ -779,8 +779,9 @@ export interface paths {
                     SearchQuery?: string;
                     City?: string;
                     CategoryId?: number;
-                    PostType?: components["schemas"]["PostType"];
-                    ExchangeFormat?: components["schemas"]["ExchangeFormat"];
+                    PostType?: components["schemas"]["PostType"][];
+                    ExchangeFormat?: components["schemas"]["ExchangeFormat"][];
+                    Condition?: components["schemas"]["ItemCondition"][];
                     MinPrice?: number;
                     MaxPrice?: number;
                     Page?: number;
@@ -1704,7 +1705,7 @@ export interface components {
          * Format: int32
          * @enum {integer}
          */
-        ListingStatus: 1 | 2 | 3 | 4 | 5 | 6;
+        ListingStatus: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
         LoginRequest: {
             emailOrPhone?: string | null;
             password?: string | null;

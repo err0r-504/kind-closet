@@ -1,14 +1,17 @@
 import { useState } from "react";
 
-import { Leaf, LogOut, MapPin, Pencil, Star } from "lucide-react";
+import { Leaf, LogOut, MapPin, Pencil, Star, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router";
+import { toast } from "sonner";
 
 import emptyProfilePic from "@/assets/images/empty-profile-pic.png";
+import { DeleteAccountDialog } from "@/components/profile/DeleteAccountDialog";
 import { ProfileEditDialog } from "@/components/profile/ProfileEditDialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCurrentUser, useLogout } from "@/hooks/useAuth";
+import { useCurrentUser, useDeleteAccount, useLogout } from "@/hooks/useAuth";
+import { getApiErrorMessage } from "@/lib/getApiErrorMessage";
 import { cn } from "@/lib/utils";
 
 function formatAmount(value?: number | null, fractionDigits = 0): string {
@@ -49,13 +52,32 @@ function ProfileStat({ label, value }: ProfileStatProps) {
 function ProfileCard() {
   const navigate = useNavigate();
   const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const { data: user, isLoading } = useCurrentUser();
   const logout = useLogout();
+  const deleteAccount = useDeleteAccount();
 
   const handleLogout = async () => {
     await logout.mutateAsync();
     navigate("/");
+  };
+
+  const handleDeleteAccount = async () => {
+    try {
+      await deleteAccount.mutateAsync();
+
+      setDeleteOpen(false);
+      toast.success("Аккаунт удалён");
+      navigate("/");
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(
+          error,
+          "Не удалось удалить аккаунт. Попробуйте ещё раз.",
+        ),
+      );
+    }
   };
 
   if (!user && isLoading) {
@@ -143,7 +165,7 @@ function ProfileCard() {
             className="h-10 px-5 text-sm font-semibold"
           >
             <Pencil className="size-4" />
-            Редактировать профиль
+            Редактировать
           </Button>
 
           <Button
@@ -157,6 +179,18 @@ function ProfileCard() {
             <LogOut className="size-4" />
             {logout.isPending ? "Выходим…" : "Выйти"}
           </Button>
+
+          <Button
+            type="button"
+            variant="red"
+            size="lg"
+            disabled={logout.isPending || deleteAccount.isPending}
+            onClick={() => setDeleteOpen(true)}
+            className="h-10 px-5 text-sm font-semibold"
+          >
+            <Trash2 className="size-4" />
+            Удалить
+          </Button>
         </div>
 
         <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground lg:justify-end">
@@ -166,6 +200,13 @@ function ProfileCard() {
       </div>
 
       <ProfileEditDialog open={editOpen} onOpenChange={setEditOpen} />
+
+      <DeleteAccountDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        onConfirm={handleDeleteAccount}
+        isPending={deleteAccount.isPending}
+      />
     </section>
   );
 }
