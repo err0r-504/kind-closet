@@ -12,6 +12,24 @@ public static class DbSeeder
         var organizer = await SeedUsersAsync(db, ct);
         await SeedExchangePointsAsync(db, organizer.Id, ct);
         await SeedArticlesAsync(db, ct);
+        
+        if (!await db.ExchangePointCategories.AnyAsync())
+        {
+            var points = await db.ExchangePoints.ToListAsync();
+            var validCategoryIds = (await db.Categories.Select(c => c.Id).ToListAsync()).ToHashSet();
+            foreach (var point in points)
+            {
+                foreach (var catId in point.AcceptedCategoryIds.Distinct().Where(validCategoryIds.Contains))
+                {
+                    db.ExchangePointCategories.Add(new ExchangePointCategory
+                    {
+                        ExchangePointId = point.Id,
+                        CategoryId = catId
+                    });
+                }
+            }
+            await db.SaveChangesAsync();
+        }
     }
 
     private static async Task SeedCategoriesAsync(AppDbContext db, CancellationToken ct)

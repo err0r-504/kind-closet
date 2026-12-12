@@ -16,10 +16,12 @@ public class ListingStateMachine : IListingStateMachine
 
         _machine.Configure(ListingStatus.Draft)
             .Permit(ListingTrigger.Publish, ListingStatus.Published)
+            .Permit(ListingTrigger.RequestChanges, ListingStatus.ChangesRequested)
             .Permit(ListingTrigger.Cancel, ListingStatus.Cancelled);
 
         _machine.Configure(ListingStatus.Published)
             .Permit(ListingTrigger.Reserve, ListingStatus.Reserved)
+            .Permit(ListingTrigger.RequestChanges, ListingStatus.ChangesRequested)
             .Permit(ListingTrigger.Cancel, ListingStatus.Cancelled);
 
         _machine.Configure(ListingStatus.Reserved)
@@ -31,6 +33,10 @@ public class ListingStateMachine : IListingStateMachine
         _machine.Configure(ListingStatus.Transferred)
             .Permit(ListingTrigger.Complete, ListingStatus.Completed)
             .Permit(ListingTrigger.CancelReservation, ListingStatus.Published)
+            .Permit(ListingTrigger.Cancel, ListingStatus.Cancelled);
+
+        _machine.Configure(ListingStatus.ChangesRequested)
+            .Permit(ListingTrigger.Resubmit, ListingStatus.Draft)
             .Permit(ListingTrigger.Cancel, ListingStatus.Cancelled);
     }
 

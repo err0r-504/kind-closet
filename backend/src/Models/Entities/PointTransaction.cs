@@ -20,4 +20,7 @@ public class PointTransaction
 
     public User User { get; set; } = null!;
     public Transfer? Transfer { get; set; }
+    
+    public Guid? PointOperationId { get; set; }
+    public PointInventoryOperation? PointOperation { get; set; }
 }

@@ -34,4 +34,9 @@ public class ExchangePoint
 
     public User Organizer { get; set; } = null!;
     public ICollection<Listing> Listings { get; set; } = new List<Listing>();
+    
+    public ICollection<ExchangePointCategory> PointCategories { get; set; } = new List<ExchangePointCategory>();
+    public ICollection<PointStaff> Staff { get; set; } = new List<PointStaff>();
+    public ICollection<VolunteerShift> Shifts { get; set; } = new List<VolunteerShift>();
+    public ICollection<PointInventoryOperation> InventoryOperations { get; set; } = new List<PointInventoryOperation>();
 }

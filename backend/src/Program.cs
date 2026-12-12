@@ -7,6 +7,7 @@ using kind_closet.Validators;
 using Amazon.S3;
 using FluentValidation;
 using FluentValidation.AspNetCore;
+using kind_closet.Data.Interceptors;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -138,6 +139,14 @@ builder.Services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 builder.Services.AddScoped<IEmailService, SmtpEmailService>();
 builder.Services.AddScoped<IAuthActionTokenService, RedisAuthActionTokenService>();
 builder.Services.AddHttpClient<IVkOAuthService, VkOAuthService>();
+builder.Services.AddScoped<IExchangePointOperationsService, ExchangePointOperationsService>();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuditLogInterceptor>();
+builder.Services.AddScoped<IAdminService, AdminService>();
+
+builder.Services.AddDbContext<AppDbContext>((sp, options) =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
+        .AddInterceptors(sp.GetRequiredService<AuditLogInterceptor>()));
 
 // Validators
 builder.Services.AddFluentValidationAutoValidation();

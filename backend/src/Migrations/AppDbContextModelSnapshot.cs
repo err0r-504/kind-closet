@@ -62,6 +62,52 @@ namespace kind_closet.Migrations
                     b.ToTable("Articles");
                 });
 
+            modelBuilder.Entity("kind_closet.Models.Entities.AuditLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("ChangesJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EntityId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("EntityName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("IpAddress")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("EntityName", "EntityId");
+
+                    b.ToTable("AuditLogs");
+                });
+
             modelBuilder.Entity("kind_closet.Models.Entities.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -178,6 +224,9 @@ namespace kind_closet.Migrations
                     b.Property<Guid?>("ListingId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ModeratorId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(1000)
@@ -185,6 +234,13 @@ namespace kind_closet.Migrations
 
                     b.Property<Guid>("ReporterId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("ResolutionComment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -194,6 +250,8 @@ namespace kind_closet.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ListingId");
+
+                    b.HasIndex("ModeratorId");
 
                     b.HasIndex("ReporterId");
 
@@ -262,6 +320,21 @@ namespace kind_closet.Migrations
                     b.HasIndex("City", "Status");
 
                     b.ToTable("ExchangePoints");
+                });
+
+            modelBuilder.Entity("kind_closet.Models.Entities.ExchangePointCategory", b =>
+                {
+                    b.Property<Guid>("ExchangePointId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ExchangePointId", "CategoryId");
+
+                    b.HasIndex("CategoryId");
+
+                    b.ToTable("ExchangePointCategories");
                 });
 
             modelBuilder.Entity("kind_closet.Models.Entities.Favorite", b =>
@@ -408,6 +481,78 @@ namespace kind_closet.Migrations
                     b.ToTable("ListingImages");
                 });
 
+            modelBuilder.Entity("kind_closet.Models.Entities.PointInventoryOperation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AwardedPoints")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ClientUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ExchangePointId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ItemsCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("OperationType")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OperatorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("WeightKg")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("ClientUserId");
+
+                    b.HasIndex("OperatorId");
+
+                    b.HasIndex("ExchangePointId", "CreatedAt");
+
+                    b.ToTable("PointInventoryOperations");
+                });
+
+            modelBuilder.Entity("kind_closet.Models.Entities.PointStaff", b =>
+                {
+                    b.Property<Guid>("ExchangePointId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AssignedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("integer");
+
+                    b.HasKey("ExchangePointId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("PointStaff");
+                });
+
             modelBuilder.Entity("kind_closet.Models.Entities.PointTransaction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -425,6 +570,9 @@ namespace kind_closet.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
+                    b.Property<Guid?>("PointOperationId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("TransferId")
                         .HasColumnType("uuid");
 
@@ -435,6 +583,8 @@ namespace kind_closet.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PointOperationId");
 
                     b.HasIndex("TransferId");
 
@@ -622,6 +772,43 @@ namespace kind_closet.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("kind_closet.Models.Entities.VolunteerShift", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ExchangePointId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("VolunteerId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VolunteerId");
+
+                    b.HasIndex("ExchangePointId", "StartsAt");
+
+                    b.ToTable("VolunteerShifts");
+                });
+
             modelBuilder.Entity("kind_closet.Models.Entities.Category", b =>
                 {
                     b.HasOne("kind_closet.Models.Entities.Category", "Parent")
@@ -685,6 +872,11 @@ namespace kind_closet.Migrations
                         .HasForeignKey("ListingId")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("kind_closet.Models.Entities.User", "Moderator")
+                        .WithMany()
+                        .HasForeignKey("ModeratorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("kind_closet.Models.Entities.User", "Reporter")
                         .WithMany()
                         .HasForeignKey("ReporterId")
@@ -692,6 +884,8 @@ namespace kind_closet.Migrations
                         .IsRequired();
 
                     b.Navigation("Listing");
+
+                    b.Navigation("Moderator");
 
                     b.Navigation("Reporter");
                 });
@@ -705,6 +899,25 @@ namespace kind_closet.Migrations
                         .IsRequired();
 
                     b.Navigation("Organizer");
+                });
+
+            modelBuilder.Entity("kind_closet.Models.Entities.ExchangePointCategory", b =>
+                {
+                    b.HasOne("kind_closet.Models.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("kind_closet.Models.Entities.ExchangePoint", "ExchangePoint")
+                        .WithMany("PointCategories")
+                        .HasForeignKey("ExchangePointId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+
+                    b.Navigation("ExchangePoint");
                 });
 
             modelBuilder.Entity("kind_closet.Models.Entities.Favorite", b =>
@@ -755,8 +968,66 @@ namespace kind_closet.Migrations
                     b.Navigation("Listing");
                 });
 
+            modelBuilder.Entity("kind_closet.Models.Entities.PointInventoryOperation", b =>
+                {
+                    b.HasOne("kind_closet.Models.Entities.Category", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("kind_closet.Models.Entities.User", "ClientUser")
+                        .WithMany()
+                        .HasForeignKey("ClientUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("kind_closet.Models.Entities.ExchangePoint", "ExchangePoint")
+                        .WithMany("InventoryOperations")
+                        .HasForeignKey("ExchangePointId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("kind_closet.Models.Entities.User", "Operator")
+                        .WithMany()
+                        .HasForeignKey("OperatorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+
+                    b.Navigation("ClientUser");
+
+                    b.Navigation("ExchangePoint");
+
+                    b.Navigation("Operator");
+                });
+
+            modelBuilder.Entity("kind_closet.Models.Entities.PointStaff", b =>
+                {
+                    b.HasOne("kind_closet.Models.Entities.ExchangePoint", "ExchangePoint")
+                        .WithMany("Staff")
+                        .HasForeignKey("ExchangePointId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("kind_closet.Models.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ExchangePoint");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("kind_closet.Models.Entities.PointTransaction", b =>
                 {
+                    b.HasOne("kind_closet.Models.Entities.PointInventoryOperation", "PointOperation")
+                        .WithMany()
+                        .HasForeignKey("PointOperationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("kind_closet.Models.Entities.Transfer", "Transfer")
                         .WithMany()
                         .HasForeignKey("TransferId")
@@ -767,6 +1038,8 @@ namespace kind_closet.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("PointOperation");
 
                     b.Navigation("Transfer");
 
@@ -834,6 +1107,24 @@ namespace kind_closet.Migrations
                     b.Navigation("Receiver");
                 });
 
+            modelBuilder.Entity("kind_closet.Models.Entities.VolunteerShift", b =>
+                {
+                    b.HasOne("kind_closet.Models.Entities.ExchangePoint", "ExchangePoint")
+                        .WithMany("Shifts")
+                        .HasForeignKey("ExchangePointId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("kind_closet.Models.Entities.User", "Volunteer")
+                        .WithMany()
+                        .HasForeignKey("VolunteerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ExchangePoint");
+
+                    b.Navigation("Volunteer");
+                });
+
             modelBuilder.Entity("kind_closet.Models.Entities.Category", b =>
                 {
                     b.Navigation("Listings");
@@ -848,7 +1139,15 @@ namespace kind_closet.Migrations
 
             modelBuilder.Entity("kind_closet.Models.Entities.ExchangePoint", b =>
                 {
+                    b.Navigation("InventoryOperations");
+
                     b.Navigation("Listings");
+
+                    b.Navigation("PointCategories");
+
+                    b.Navigation("Shifts");
+
+                    b.Navigation("Staff");
                 });
 
             modelBuilder.Entity("kind_closet.Models.Entities.Listing", b =>

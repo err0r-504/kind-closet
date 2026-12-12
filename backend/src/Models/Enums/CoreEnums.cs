@@ -46,7 +46,8 @@ public enum ListingStatus
     Reserved = 3,
     Transferred = 4,
     Completed = 5,
-    Cancelled = 6
+    Cancelled = 6,
+    ChangesRequested = 7
 }
 
 public enum PointStatus

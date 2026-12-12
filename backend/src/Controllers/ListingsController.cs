@@ -13,7 +13,7 @@ namespace kind_closet.Controllers;
 [Route("api/v1/listings")]
 public class ListingsController(AppDbContext db, IConfiguration config) : ControllerBase
 {
-    private readonly string _s3Endpoint = config["S3Storage:ServiceURL"]!;
+    private readonly string _s3PublicUrl = (config["S3Storage:PublicUrl"] ?? config["S3Storage:ServiceURL"])!.TrimEnd('/');
     private readonly string _bucketName = config["S3Storage:BucketName"]!;
 
     [HttpGet]
@@ -48,7 +48,7 @@ public class ListingsController(AppDbContext db, IConfiguration config) : Contro
             .Take(filter.PageSize)
             .Select(l => new ListingCardDto(
                 l.Id, l.Title, l.PostType, l.Condition, l.ExchangeFormat, l.PointsPrice, l.City, l.Status,
-                l.Images.OrderBy(i => i.SortOrder).Select(i => $"{_s3Endpoint}/{_bucketName}/{i.ThumbnailObjectKey}").FirstOrDefault(),
+                l.Images.OrderBy(i => i.SortOrder).Select(i => $"{_s3PublicUrl}/{_bucketName}/{i.ThumbnailObjectKey}").FirstOrDefault(),
                 l.CreatedAt))
             .ToListAsync(ct);
 
@@ -98,11 +98,11 @@ public class ListingsController(AppDbContext db, IConfiguration config) : Contro
             listing.AuthorId, 
             listing.Author.Name, 
             listing.Author.Rating,
-            listing.Author.AvatarObjectKey != null ? $"{_s3Endpoint}/{_bucketName}/{listing.Author.AvatarObjectKey}" : null, // Учтен S3 endpoint
+            listing.Author.AvatarObjectKey != null ? $"{_s3PublicUrl}/{_bucketName}/{listing.Author.AvatarObjectKey}" : null, // Учтен S3 endpoint
             listing.Images.OrderBy(i => i.SortOrder).Select(i => new ListingImageDto(
                 i.Id, 
-                $"{_s3Endpoint}/{_bucketName}/{i.OriginalObjectKey}", 
-                $"{_s3Endpoint}/{_bucketName}/{i.ThumbnailObjectKey}",
+                $"{_s3PublicUrl}/{_bucketName}/{i.OriginalObjectKey}", 
+                $"{_s3PublicUrl}/{_bucketName}/{i.ThumbnailObjectKey}",
                 i.SortOrder)).ToList(), // Добавлен SortOrder
             listing.CreatedAt, 
             listing.ExpiresAt

@@ -12,7 +12,7 @@ namespace kind_closet.Controllers;
 [Route("api/v1/listings/{listingId:guid}/images")]
 public class ListingImagesController(AppDbContext db, IImageService imageService, IConfiguration config) : ControllerBase
 {
-    private readonly string _s3Endpoint = config["S3Storage:ServiceURL"]!;
+    private readonly string _s3PublicUrl = (config["S3Storage:PublicUrl"] ?? config["S3Storage:ServiceURL"])!.TrimEnd('/');
     private readonly string _bucketName = config["S3Storage:BucketName"]!;
 
     [HttpGet]
@@ -27,8 +27,8 @@ public class ListingImagesController(AppDbContext db, IImageService imageService
                 img.Id,
                 img.SortOrder,
                 // Формируем прямые ссылки, так как бакет public-read
-                OriginalUrl = $"{_s3Endpoint}/{_bucketName}/{img.OriginalObjectKey}",
-                ThumbnailUrl = $"{_s3Endpoint}/{_bucketName}/{img.ThumbnailObjectKey}"
+                OriginalUrl = $"{_s3PublicUrl}/{_bucketName}/{img.OriginalObjectKey}",
+                ThumbnailUrl = $"{_s3PublicUrl}/{_bucketName}/{img.ThumbnailObjectKey}"
             })
             .ToListAsync(ct);
 
@@ -77,8 +77,8 @@ public class ListingImagesController(AppDbContext db, IImageService imageService
         {
             img.Id,
             img.SortOrder,
-            OriginalUrl = $"{_s3Endpoint}/{_bucketName}/{img.OriginalObjectKey}",
-            ThumbnailUrl = $"{_s3Endpoint}/{_bucketName}/{img.ThumbnailObjectKey}"
+            OriginalUrl = $"{_s3PublicUrl}/{_bucketName}/{img.OriginalObjectKey}",
+            ThumbnailUrl = $"{_s3PublicUrl}/{_bucketName}/{img.ThumbnailObjectKey}"
         });
 
         return Ok(result);

@@ -68,7 +68,7 @@
     ports:
       - "5000:8080" # API будет доступно на localhost:5000
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Development}
       # Подключение к БД.
       - ConnectionStrings__DefaultConnection=Host=postgres;Port=5433;Database=${POSTGRES_DB:-kind_closet_db};Username=${POSTGRES_USER:-kind_closet_admin};Password=${POSTGRES_PASSWORD}
       # Секреты для JWT.
@@ -79,6 +79,7 @@
       - JwtSettings__RefreshExpiryDays=30
       # Секреты для S3. ServiceURL указывает на контейнер s3 внутри сети Docker
       - S3Storage__ServiceURL=http://s3:8333
+      - S3Storage__PublicUrl=${S3_PUBLIC_URL:-http://localhost:8333}
       - S3Storage__AccessKey=${S3_ACCESS_KEY:-test-access-key}
       - S3Storage__SecretKey=${S3_SECRET_KEY:-test-secret-key}
       # Redis
@@ -87,7 +88,7 @@
       - Email__SmtpHost=mailpit
       - Email__SmtpPort=1025
       - Email__FromAddress=noreply@kindcloset.ru
-      - Email__FrontendBaseUrl=http://localhost:5173
+      - Email__FrontendBaseUrl=${FRONTEND_BASE_URL:-http://localhost:5173}
       # VK ID OAuth2 (заполни из кабинета id.vk.com/about/business)
       - OAuth__Vk__ClientId=${VK_CLIENT_ID:-}
       - OAuth__Vk__ClientSecret=${VK_CLIENT_SECRET:-}

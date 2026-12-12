@@ -37,4 +37,13 @@ public class Complaint
 
     public User Reporter { get; set; } = null!;
     public Listing? Listing { get; set; }
+    
+    public Guid? ModeratorId { get; set; }
+
+    [MaxLength(1000)]
+    public string? ResolutionComment { get; set; }
+
+    public DateTime? ResolvedAt { get; set; }
+
+    public User? Moderator { get; set; }
 }

@@ -9,7 +9,9 @@ public enum ListingTrigger
     CancelReservation, // Reserved / Transferred -> Published
     MarkTransferred,   // Reserved -> Transferred (подтвердила одна сторона)
     Complete,          // Reserved / Transferred -> Completed (подтвердили обе стороны)
-    Cancel             // Любой незавершённый -> Cancelled
+    Cancel,            // Любой незавершённый -> Cancelled
+    RequestChanges,    // Draft / Published -> ChangesRequested (модератор вернул на доработку)
+    Resubmit           // ChangesRequested -> Draft (автор исправил и отправил повторно)
 }
 
 public interface IListingStateMachine

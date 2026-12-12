@@ -18,6 +18,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<Complaint> Complaints => Set<Complaint>();
     public DbSet<Article> Articles => Set<Article>();
     public DbSet<PointTransaction> PointTransactions => Set<PointTransaction>();
+    public DbSet<ExchangePointCategory> ExchangePointCategories => Set<ExchangePointCategory>();
+    public DbSet<PointStaff> PointStaff => Set<PointStaff>();
+    public DbSet<VolunteerShift> VolunteerShifts => Set<VolunteerShift>();
+    public DbSet<PointInventoryOperation> PointInventoryOperations => Set<PointInventoryOperation>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -163,11 +168,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         });
 
         // Complaint
-        modelBuilder.Entity<Complaint>(e =>
+        modelBuilder.Entity<Complaint>(entity =>
         {
-            e.HasKey(c => c.Id);
-            e.HasOne(c => c.Reporter).WithMany().HasForeignKey(c => c.ReporterId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne(c => c.Listing).WithMany().HasForeignKey(c => c.ListingId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasKey(c => c.Id);
+            entity.HasOne(c => c.Reporter).WithMany().HasForeignKey(c => c.ReporterId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(c => c.Listing).WithMany().HasForeignKey(c => c.ListingId).OnDelete(DeleteBehavior.SetNull);
+            
+            entity.HasOne(c => c.Moderator)
+                .WithMany()
+                .HasForeignKey(c => c.ModeratorId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         // Article
@@ -193,6 +203,100 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .WithMany()
                 .HasForeignKey(pt => pt.TransferId)
                 .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(pt => pt.PointOperation)
+                .WithMany()
+                .HasForeignKey(pt => pt.PointOperationId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+        
+        // ExchangePointCategory
+        modelBuilder.Entity<ExchangePointCategory>(entity =>
+        {
+            entity.HasKey(epc => new { epc.ExchangePointId, epc.CategoryId });
+
+            entity.HasOne(epc => epc.ExchangePoint)
+                .WithMany(ep => ep.PointCategories)
+                .HasForeignKey(epc => epc.ExchangePointId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(epc => epc.Category)
+                .WithMany()
+                .HasForeignKey(epc => epc.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PointStaff
+        modelBuilder.Entity<PointStaff>(entity =>
+        {
+            entity.HasKey(ps => new { ps.ExchangePointId, ps.UserId });
+
+            entity.HasIndex(ps => ps.UserId);
+
+            entity.HasOne(ps => ps.ExchangePoint)
+                .WithMany(ep => ep.Staff)
+                .HasForeignKey(ps => ps.ExchangePointId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(ps => ps.User)
+                .WithMany()
+                .HasForeignKey(ps => ps.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // VolunteerShift
+        modelBuilder.Entity<VolunteerShift>(entity =>
+        {
+            entity.HasKey(vs => vs.Id);
+
+            entity.HasIndex(vs => new { vs.ExchangePointId, vs.StartsAt });
+
+            entity.HasOne(vs => vs.ExchangePoint)
+                .WithMany(ep => ep.Shifts)
+                .HasForeignKey(vs => vs.ExchangePointId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(vs => vs.Volunteer)
+                .WithMany()
+                .HasForeignKey(vs => vs.VolunteerId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // PointInventoryOperation
+        modelBuilder.Entity<PointInventoryOperation>(entity =>
+        {
+            entity.HasKey(op => op.Id);
+
+            entity.HasIndex(op => new { op.ExchangePointId, op.CreatedAt });
+
+            entity.Property(op => op.WeightKg).HasPrecision(10, 3);
+
+            entity.HasOne(op => op.ExchangePoint)
+                .WithMany(ep => ep.InventoryOperations)
+                .HasForeignKey(op => op.ExchangePointId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(op => op.Operator)
+                .WithMany()
+                .HasForeignKey(op => op.OperatorId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(op => op.ClientUser)
+                .WithMany()
+                .HasForeignKey(op => op.ClientUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(op => op.Category)
+                .WithMany()
+                .HasForeignKey(op => op.CategoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        
+        modelBuilder.Entity<AuditLog>(entity =>
+        {
+            entity.HasKey(a => a.Id);
+            entity.HasIndex(a => a.CreatedAt);
+            entity.HasIndex(a => new { a.EntityName, a.EntityId });
+            entity.HasIndex(a => a.UserId);
         });
     }
 }
