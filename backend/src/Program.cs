@@ -7,7 +7,9 @@ using kind_closet.Validators;
 using Amazon.S3;
 using FluentValidation;
 using FluentValidation.AspNetCore;
+using kind_closet.Auth;
 using kind_closet.Data.Interceptors;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -81,7 +83,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 return Task.CompletedTask;
             }
         };
-    });
+    })
+    .AddScheme<AuthenticationSchemeOptions, PartnerApiKeyAuthenticationHandler>(
+        PartnerApiKeyDefaults.AuthenticationScheme, _ => { });
 
 // Настройка Swagger для поддержки JWT
 builder.Services.AddSwaggerGen(c =>
@@ -103,6 +107,13 @@ builder.Services.AddSwaggerGen(c =>
             },
             Array.Empty<string>()
         }
+    });
+    c.AddSecurityDefinition("PartnerApiKey", new OpenApiSecurityScheme
+    {
+        Description = "API-ключ партнёра в заголовке X-Partner-Api-Key",
+        Name = PartnerApiKeyDefaults.HeaderName,
+        In = ParameterLocation.Header,
+        Type = SecuritySchemeType.ApiKey
     });
 });
 
@@ -143,6 +154,7 @@ builder.Services.AddScoped<IExchangePointOperationsService, ExchangePointOperati
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<AuditLogInterceptor>();
 builder.Services.AddScoped<IAdminService, AdminService>();
+builder.Services.AddScoped<IPartnerService, PartnerService>();
 
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))

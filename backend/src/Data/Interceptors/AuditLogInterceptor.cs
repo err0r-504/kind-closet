@@ -19,12 +19,14 @@ public class AuditLogInterceptor(IHttpContextAccessor? httpContextAccessor = nul
         nameof(ExchangePoint),
         nameof(PointStaff),
         nameof(VolunteerShift),
-        nameof(PointInventoryOperation)
+        nameof(PointInventoryOperation),
+        nameof(PartnerClient)
     ];
 
     private static readonly HashSet<string> MaskedProperties =
     [
-        "PasswordHash"
+        "PasswordHash",
+        nameof(PartnerClient.ApiKeyHash)
     ];
 
     public override InterceptionResult<int> SavingChanges(

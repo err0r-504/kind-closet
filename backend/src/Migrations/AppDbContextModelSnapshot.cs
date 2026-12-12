@@ -285,6 +285,10 @@ namespace kind_closet.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
                     b.Property<bool>("IsPartner")
                         .HasColumnType("boolean");
 
@@ -295,6 +299,9 @@ namespace kind_closet.Migrations
                         .HasColumnType("double precision");
 
                     b.Property<Guid>("OrganizerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PartnerClientId")
                         .HasColumnType("uuid");
 
                     b.Property<int>("Status")
@@ -318,6 +325,10 @@ namespace kind_closet.Migrations
                     b.HasIndex("OrganizerId");
 
                     b.HasIndex("City", "Status");
+
+                    b.HasIndex("PartnerClientId", "ExternalId")
+                        .IsUnique()
+                        .HasFilter("\"PartnerClientId\" IS NOT NULL AND \"ExternalId\" IS NOT NULL");
 
                     b.ToTable("ExchangePoints");
                 });
@@ -479,6 +490,53 @@ namespace kind_closet.Migrations
                     b.HasIndex("ListingId");
 
                     b.ToTable("ListingImages");
+                });
+
+            modelBuilder.Entity("kind_closet.Models.Entities.PartnerClient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ApiKeyHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ApiKeyPrefix")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ContactEmail")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LastUsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("OwnerUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApiKeyHash")
+                        .IsUnique();
+
+                    b.HasIndex("OwnerUserId");
+
+                    b.ToTable("PartnerClients");
                 });
 
             modelBuilder.Entity("kind_closet.Models.Entities.PointInventoryOperation", b =>
@@ -898,7 +956,14 @@ namespace kind_closet.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("kind_closet.Models.Entities.PartnerClient", "PartnerClient")
+                        .WithMany("ExchangePoints")
+                        .HasForeignKey("PartnerClientId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Organizer");
+
+                    b.Navigation("PartnerClient");
                 });
 
             modelBuilder.Entity("kind_closet.Models.Entities.ExchangePointCategory", b =>
@@ -966,6 +1031,17 @@ namespace kind_closet.Migrations
                         .IsRequired();
 
                     b.Navigation("Listing");
+                });
+
+            modelBuilder.Entity("kind_closet.Models.Entities.PartnerClient", b =>
+                {
+                    b.HasOne("kind_closet.Models.Entities.User", "OwnerUser")
+                        .WithMany()
+                        .HasForeignKey("OwnerUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OwnerUser");
                 });
 
             modelBuilder.Entity("kind_closet.Models.Entities.PointInventoryOperation", b =>
@@ -1155,6 +1231,11 @@ namespace kind_closet.Migrations
                     b.Navigation("Images");
 
                     b.Navigation("Transfers");
+                });
+
+            modelBuilder.Entity("kind_closet.Models.Entities.PartnerClient", b =>
+                {
+                    b.Navigation("ExchangePoints");
                 });
 
             modelBuilder.Entity("kind_closet.Models.Entities.User", b =>

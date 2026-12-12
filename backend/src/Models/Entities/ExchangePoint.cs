@@ -39,4 +39,11 @@ public class ExchangePoint
     public ICollection<PointStaff> Staff { get; set; } = new List<PointStaff>();
     public ICollection<VolunteerShift> Shifts { get; set; } = new List<VolunteerShift>();
     public ICollection<PointInventoryOperation> InventoryOperations { get; set; } = new List<PointInventoryOperation>();
+    
+    public Guid? PartnerClientId { get; set; }
+
+    [MaxLength(150)]
+    public string? ExternalId { get; set; }
+
+    public PartnerClient? PartnerClient { get; set; }
 }

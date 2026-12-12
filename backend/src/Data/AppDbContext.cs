@@ -23,6 +23,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<VolunteerShift> VolunteerShifts => Set<VolunteerShift>();
     public DbSet<PointInventoryOperation> PointInventoryOperations => Set<PointInventoryOperation>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<PartnerClient> PartnerClients => Set<PartnerClient>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -69,6 +70,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .WithMany(u => u.ManagedPoints)
                 .HasForeignKey(p => p.OrganizerId)
                 .OnDelete(DeleteBehavior.Restrict);
+            
+            e.HasIndex(p => new { p.PartnerClientId, p.ExternalId })
+                .IsUnique()
+                .HasFilter("\"PartnerClientId\" IS NOT NULL AND \"ExternalId\" IS NOT NULL");
+
+            e.HasOne(p => p.PartnerClient)
+                .WithMany(pc => pc.ExchangePoints)
+                .HasForeignKey(p => p.PartnerClientId)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         // Listing
@@ -297,6 +307,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.HasIndex(a => a.CreatedAt);
             entity.HasIndex(a => new { a.EntityName, a.EntityId });
             entity.HasIndex(a => a.UserId);
+        });
+        
+        // PartnerClient
+        modelBuilder.Entity<PartnerClient>(entity =>
+        {
+            entity.HasKey(pc => pc.Id);
+            entity.HasIndex(pc => pc.ApiKeyHash).IsUnique();
+            entity.HasIndex(pc => pc.OwnerUserId);
+
+            entity.HasOne(pc => pc.OwnerUser)
+                .WithMany()
+                .HasForeignKey(pc => pc.OwnerUserId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
