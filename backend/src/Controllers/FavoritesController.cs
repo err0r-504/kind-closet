@@ -2,6 +2,8 @@
 using kind_closet.Data;
 using kind_closet.Models.DTOs;
 using kind_closet.Models.Entities;
+using kind_closet.Services.Implementations;
+using kind_closet.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,86 +13,74 @@ namespace kind_closet.Controllers;
 [ApiController]
 [Route("api/v1/favorites")]
 [Authorize]
-public class FavoritesController(AppDbContext db, IConfiguration config) : ControllerBase
+public class FavoritesController(AppDbContext db, IS3UrlHelper s3UrlHelper) : ControllerBase
 {
-    private readonly string _s3Endpoint = config["S3Storage:ServiceURL"]!;
-    private readonly string _bucketName = config["S3Storage:BucketName"]!;
-
     [HttpGet]
-    public async Task<IActionResult> GetMyFavorites(CancellationToken ct)
+    public async Task<ActionResult<List<FavoriteDto>>> GetMyFavorites(CancellationToken ct)
     {
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-
-        // Получаем избранные объявления и формируем из них карточки (ListingCardDto)
-        var favoriteListings = await db.Favorites
-            .AsNoTracking()
-            .Where(f => f.UserId == userId && f.EntityType == "Listing")
-            .Join(
-                db.Listings.Include(l => l.Images), 
-                f => f.EntityId, 
-                l => l.Id, 
-                (f, l) => new { Favorite = f, Listing = l }
-            )
-            .OrderByDescending(x => x.Favorite.CreatedAt)
-            .Select(x => new FavoriteItemDto(
-                x.Favorite.EntityId,
-                x.Favorite.EntityType,
-                x.Favorite.CreatedAt,
-                new ListingCardDto(
-                    x.Listing.Id, x.Listing.Title, x.Listing.PostType, x.Listing.Condition, 
-                    x.Listing.ExchangeFormat, x.Listing.PointsPrice, x.Listing.City, x.Listing.Status,
-                    x.Listing.Images.OrderBy(i => i.SortOrder)
-                        .Select(i => $"{_s3Endpoint}/{_bucketName}/{i.ThumbnailObjectKey}").FirstOrDefault(),
-                    x.Listing.CreatedAt)
-            ))
-            .ToListAsync(ct);
-
-        return Ok(favoriteListings);
+        var items = await FavoriteHelper.GetUserFavoritesAsync(db, s3UrlHelper, userId, ct);
+        return Ok(items);
     }
 
     [HttpPost]
     public async Task<IActionResult> AddFavorite([FromBody] AddFavoriteRequest request, CancellationToken ct)
     {
+        var normalizedType = FavoriteHelper.NormalizeEntityType(request.EntityType);
+        if (normalizedType is null)
+            return BadRequest("Допустимые типы сущностей: listing, exchange_point.");
+
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-        // Проверяем, не добавлено ли уже
-        var exists = await db.Favorites.AnyAsync(f => 
-            f.UserId == userId && 
-            f.EntityType == request.EntityType && 
-            f.EntityId == request.EntityId, ct);
-            
-        if (exists) return Ok(new { Message = "Уже в избранном" });
+        var existingForEntity = await db.Favorites
+            .AsNoTracking()
+            .Where(f => f.UserId == userId && f.EntityId == request.EntityId)
+            .Select(f => f.EntityType)
+            .ToListAsync(ct);
 
-        var favorite = new Favorite 
-        { 
-            UserId = userId, 
-            EntityType = request.EntityType, 
+        if (existingForEntity.Any(t => FavoriteHelper.NormalizeEntityType(t) == normalizedType))
+            return Ok(new { Message = "Уже в избранном" });
+
+        var favorite = new Favorite
+        {
+            UserId = userId,
+            EntityType = normalizedType,
             EntityId = request.EntityId,
             CreatedAt = DateTime.UtcNow
         };
-        
+
         db.Favorites.Add(favorite);
         await db.SaveChangesAsync(ct);
-        
+
         return Ok(new { Message = "Успешно добавлено в избранное" });
     }
 
     [HttpDelete("{entityType}/{entityId:guid}")]
-    public async Task<IActionResult> RemoveFavorite([FromRoute] string entityType, [FromRoute] Guid entityId, CancellationToken ct)
+    public async Task<IActionResult> RemoveFavorite(
+        [FromRoute] string entityType,
+        [FromRoute] Guid entityId,
+        CancellationToken ct)
     {
+        var normalizedType = FavoriteHelper.NormalizeEntityType(entityType);
+        if (normalizedType is null)
+            return BadRequest("Допустимые типы сущностей: listing, exchange_point.");
+
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        
-        var favorite = await db.Favorites.FirstOrDefaultAsync(f => 
-            f.UserId == userId && 
-            f.EntityType == entityType && 
-            f.EntityId == entityId, ct);
-            
-        if (favorite != null)
+
+        var candidates = await db.Favorites
+            .Where(f => f.UserId == userId && f.EntityId == entityId)
+            .ToListAsync(ct);
+
+        var toRemove = candidates
+            .Where(f => FavoriteHelper.NormalizeEntityType(f.EntityType) == normalizedType)
+            .ToList();
+
+        if (toRemove.Count > 0)
         {
-            db.Favorites.Remove(favorite);
+            db.Favorites.RemoveRange(toRemove);
             await db.SaveChangesAsync(ct);
         }
-        
+
         return NoContent();
     }
 }

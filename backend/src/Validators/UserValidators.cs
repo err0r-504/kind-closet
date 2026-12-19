@@ -18,7 +18,7 @@ public class UpdateProfileRequestValidator : AbstractValidator<UpdateProfileRequ
             .When(x => x.City is not null);
 
         RuleFor(x => x.AvatarObjectKey)
-            .MaximumLength(512)
+            .MaximumLength(1000)
             .MustNotContainHtml()
             .When(x => x.AvatarObjectKey is not null);
     }

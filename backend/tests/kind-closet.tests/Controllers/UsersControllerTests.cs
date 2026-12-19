@@ -10,14 +10,21 @@ namespace kind_closet.Tests.Controllers;
 public class UsersControllerTests
 {
     [Fact]
-    public async Task GetMe_ExistingUser_ReturnsProfile()
+    public async Task GetMe_ExistingUser_ReturnsProfileWithFullAvatarUrl()
     {
         await using var db = TestHelper.CreateInMemoryDb();
         var userId = Guid.NewGuid();
-        db.Users.Add(new User { Id = userId, Name = "Иван", Email = "ivan@test.ru", City = "Казань" });
+        db.Users.Add(new User
+        {
+            Id = userId,
+            Name = "Иван",
+            Email = "ivan@test.ru",
+            City = "Казань",
+            AvatarObjectKey = "avatars/ivan.webp"
+        });
         await db.SaveChangesAsync();
 
-        var controller = new UsersController(db);
+        var controller = new UsersController(db, TestHelper.CreateS3UrlHelper());
         TestHelper.AttachUser(controller, userId);
 
         var result = await controller.GetMe(CancellationToken.None);
@@ -26,6 +33,7 @@ public class UsersControllerTests
         var dto = Assert.IsType<UserProfileDto>(ok.Value);
         Assert.Equal("Иван", dto.Name);
         Assert.Equal("Казань", dto.City);
+        Assert.Equal("http://localhost:8333/kind-closet-images/avatars/ivan.webp", dto.AvatarObjectKey);
     }
 
     [Fact]
@@ -36,7 +44,7 @@ public class UsersControllerTests
         db.Users.Add(new User { Id = userId, Name = "Анна", City = "Москва" });
         await db.SaveChangesAsync();
 
-        var controller = new UsersController(db);
+        var controller = new UsersController(db, TestHelper.CreateS3UrlHelper());
         TestHelper.AttachUser(controller, userId);
 
         var result = await controller.UpdateMe(new UpdateProfileRequest(null, "Екатеринбург", null), CancellationToken.None);
@@ -46,7 +54,30 @@ public class UsersControllerTests
         Assert.Equal("Анна", dto.Name);
         Assert.Equal("Екатеринбург", dto.City);
     }
-    
+
+    [Fact]
+    public async Task UpdateMe_FullAvatarUrlProvided_StoresCleanObjectKeyAndReturnsFullUrl()
+    {
+        await using var db = TestHelper.CreateInMemoryDb();
+        var userId = Guid.NewGuid();
+        db.Users.Add(new User { Id = userId, Name = "Анна", City = "Москва" });
+        await db.SaveChangesAsync();
+
+        var controller = new UsersController(db, TestHelper.CreateS3UrlHelper());
+        TestHelper.AttachUser(controller, userId);
+
+        var result = await controller.UpdateMe(
+            new UpdateProfileRequest(null, null, "http://localhost:8333/kind-closet-images/listings/originals/a1.webp"),
+            CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var dto = Assert.IsType<UserProfileDto>(ok.Value);
+        Assert.Equal("http://localhost:8333/kind-closet-images/listings/originals/a1.webp", dto.AvatarObjectKey);
+
+        var saved = await db.Users.FindAsync(userId);
+        Assert.Equal("listings/originals/a1.webp", saved!.AvatarObjectKey);
+    }
+
     [Fact]
     public async Task GetMe_DeletedUser_ReturnsNotFound()
     {
@@ -55,7 +86,7 @@ public class UsersControllerTests
         db.Users.Add(new User { Id = userId, Name = "Удалённый пользователь", City = "Москва", IsDeleted = true });
         await db.SaveChangesAsync();
 
-        var controller = new UsersController(db);
+        var controller = new UsersController(db, TestHelper.CreateS3UrlHelper());
         TestHelper.AttachUser(controller, userId);
 
         var result = await controller.GetMe(CancellationToken.None);
@@ -72,12 +103,12 @@ public class UsersControllerTests
 
         db.Listings.AddRange(
             new Listing { Id = Guid.NewGuid(), AuthorId = userId, Title = "Куртка", Description = "Ок", City = "Москва", Status = ListingStatus.Published, CreatedAt = DateTime.UtcNow.AddMinutes(-1) },
-            new Listing { Id = Guid.NewGuid(), AuthorId = userId, Title = "Шапка", Description = "Ок", City = "Москва", Status = ListingStatus.Draft, CreatedAt = DateTime.UtcNow },
+            new Listing { Id = Guid.NewGuid(), AuthorId = userId, Title = "Шапка", Description = "Ок", City = "Москва", Status = ListingStatus.OnModeration, CreatedAt = DateTime.UtcNow },
             new Listing { Id = Guid.NewGuid(), AuthorId = otherUserId, Title = "Чужая", Description = "Ок", City = "Москва", Status = ListingStatus.Published }
         );
         await db.SaveChangesAsync();
 
-        var controller = new UsersController(db);
+        var controller = new UsersController(db, TestHelper.CreateS3UrlHelper());
         TestHelper.AttachUser(controller, userId);
 
         var result = await controller.GetMyListings(ListingStatus.Published, page: 1, pageSize: 10, CancellationToken.None);
@@ -90,7 +121,7 @@ public class UsersControllerTests
     }
 
     [Fact]
-    public async Task GetMyTransfers_FiltersByRoleAndSetsRoleInTransfer()
+    public async Task GetMyTransfers_FiltersByRoleAndReturnsFlatListWithEcoMetrics()
     {
         await using var db = TestHelper.CreateInMemoryDb();
         var userId = Guid.NewGuid();
@@ -100,21 +131,44 @@ public class UsersControllerTests
 
         db.Listings.AddRange(listing1, listing2);
         db.Transfers.AddRange(
-            new Transfer { Id = Guid.NewGuid(), ListingId = listing1.Id, Listing = listing1, GiverId = userId, ReceiverId = otherId, Status = TransferStatus.Completed },
-            new Transfer { Id = Guid.NewGuid(), ListingId = listing2.Id, Listing = listing2, GiverId = otherId, ReceiverId = userId, Status = TransferStatus.Agreed }
+            new Transfer
+            {
+                Id = Guid.NewGuid(),
+                ListingId = listing1.Id,
+                Listing = listing1,
+                GiverId = userId,
+                ReceiverId = otherId,
+                Status = TransferStatus.Completed,
+                GiverConfirmed = true,
+                ReceiverConfirmed = true,
+                AwardedPoints = 10,
+                CalculatedWeightKg = 1.60m,
+                CalculatedCo2Kg = 25.60m
+            },
+            new Transfer
+            {
+                Id = Guid.NewGuid(),
+                ListingId = listing2.Id,
+                Listing = listing2,
+                GiverId = otherId,
+                ReceiverId = userId,
+                Status = TransferStatus.Agreed
+            }
         );
         await db.SaveChangesAsync();
 
-        var controller = new UsersController(db);
+        var controller = new UsersController(db, TestHelper.CreateS3UrlHelper());
         TestHelper.AttachUser(controller, userId);
 
-        var result = await controller.GetMyTransfers(role: "giver", status: null, page: 1, pageSize: 10, CancellationToken.None);
+        var result = await controller.GetMyTransfers(role: "giver", status: null, CancellationToken.None);
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
-        var paged = Assert.IsType<PagedResult<UserTransferItemDto>>(ok.Value);
-        Assert.Single(paged.Items);
-        Assert.Equal("Giver", paged.Items[0].RoleInTransfer);
-        Assert.Equal("Пальто", paged.Items[0].ListingTitle);
+        var transfers = Assert.IsType<List<TransferDto>>(ok.Value);
+        var transfer = Assert.Single(transfers);
+        Assert.Equal(listing1.Id, transfer.ListingId);
+        Assert.Equal(userId, transfer.GiverId);
+        Assert.Equal(1.60m, transfer.CalculatedWeightKg);
+        Assert.Equal(25.60m, transfer.CalculatedCo2Kg);
     }
 
     [Fact]
@@ -130,7 +184,7 @@ public class UsersControllerTests
         );
         await db.SaveChangesAsync();
 
-        var controller = new UsersController(db);
+        var controller = new UsersController(db, TestHelper.CreateS3UrlHelper());
         TestHelper.AttachUser(controller, userId);
 
         var result = await controller.GetMyPointsHistory(page: 1, pageSize: 10, CancellationToken.None);
@@ -167,7 +221,7 @@ public class UsersControllerTests
         });
         await db.SaveChangesAsync();
 
-        var controller = new UsersController(db);
+        var controller = new UsersController(db, TestHelper.CreateS3UrlHelper());
         TestHelper.AttachUser(controller, userId);
 
         var result = await controller.DeleteMe(CancellationToken.None);
@@ -199,7 +253,7 @@ public class UsersControllerTests
         });
         await db.SaveChangesAsync();
 
-        var controller = new UsersController(db);
+        var controller = new UsersController(db, TestHelper.CreateS3UrlHelper());
         TestHelper.AttachUser(controller, userId);
 
         var result = await controller.DeleteMe(CancellationToken.None);

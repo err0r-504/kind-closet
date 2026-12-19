@@ -86,6 +86,15 @@ public class ListingFilterQueryValidator : AbstractValidator<ListingFilterQuery>
     {
         RuleFor(x => x.SearchQuery).MaximumLength(200).MustNotContainHtml().When(x => x.SearchQuery is not null);
         RuleFor(x => x.City).MaximumLength(100).MustNotContainHtml().When(x => x.City is not null);
+        RuleForEach(x => x.PostType!).IsInEnum().When(x => x.PostType is not null);
+        RuleForEach(x => x.ExchangeFormat!).IsInEnum().When(x => x.ExchangeFormat is not null);
+        RuleForEach(x => x.Condition!).IsInEnum().When(x => x.Condition is not null);
+        RuleFor(x => x.MinPrice).GreaterThanOrEqualTo(0).When(x => x.MinPrice.HasValue);
+        RuleFor(x => x.MaxPrice).GreaterThanOrEqualTo(0).When(x => x.MaxPrice.HasValue);
+        RuleFor(x => x.MaxPrice)
+            .GreaterThanOrEqualTo(x => x.MinPrice!.Value)
+            .WithMessage("Максимальная цена не может быть меньше минимальной.")
+            .When(x => x.MinPrice.HasValue && x.MaxPrice.HasValue);
         RuleFor(x => x.Page).GreaterThanOrEqualTo(1);
         RuleFor(x => x.PageSize).InclusiveBetween(1, 100);
     }
