@@ -1,165 +1,242 @@
-﻿using kind_closet.Data;
+﻿using System.Data;
+using kind_closet.Data;
 using kind_closet.Models.Entities;
 using kind_closet.Models.Enums;
+using kind_closet.Models.Options;
 using kind_closet.Services.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace kind_closet.Services.Implementations;
 
-public class TransferService(AppDbContext db, IRedisEventPublisher eventPublisher) : ITransferService
+public class TransferService(
+    AppDbContext db,
+    IRedisEventPublisher eventPublisher,
+    IOptions<PointsOptions> pointsOptions) : ITransferService
 {
+    private readonly PointsOptions _points = pointsOptions.Value;
+
     public async Task<Transfer> ReserveListingAsync(
         Guid listingId,
         Guid currentUserId,
         Guid? exchangePointId,
         CancellationToken ct)
     {
-        var listing = await db.Listings.FirstOrDefaultAsync(l => l.Id == listingId, ct)
-            ?? throw new KeyNotFoundException("Объявление не найдено.");
-
-        if (listing.AuthorId == currentUserId)
-            throw new ArgumentException("Нельзя откликнуться на собственное объявление.");
-
-        var oldStatus = listing.Status;
-        var fsm = new ListingStateMachine(listing.Status);
-        listing.Status = fsm.Fire(ListingTrigger.Reserve);
-
-        var isGiving = listing.PostType is PostType.Give or PostType.Lend;
-        var transfer = new Transfer
+        var strategy = db.Database.CreateExecutionStrategy();
+        var (transfer, statusEvent) = await strategy.ExecuteAsync(async () =>
         {
-            Id = Guid.NewGuid(),
-            ListingId = listing.Id,
-            GiverId = isGiving ? listing.AuthorId : currentUserId,
-            ReceiverId = isGiving ? currentUserId : listing.AuthorId,
-            ExchangePointId = exchangePointId ?? listing.ExchangePointId,
-            Status = TransferStatus.Agreed,
-            GiverConfirmed = false,
-            ReceiverConfirmed = false,
-            CreatedAt = DateTime.UtcNow
-        };
+            await using var transaction = db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct)
+                : null;
 
-        db.Transfers.Add(transfer);
-        await db.SaveChangesAsync(ct);
+            var listing = await db.Listings.FirstOrDefaultAsync(l => l.Id == listingId, ct)
+                ?? throw new KeyNotFoundException("Объявление не найдено.");
 
-        await eventPublisher.PublishStatusChangedAsync(new ListingStatusChangedEvent(
-            listing.Id, transfer.Id, oldStatus, listing.Status,
-            transfer.GiverId, transfer.ReceiverId, DateTime.UtcNow));
+            if (listing.AuthorId == currentUserId)
+                throw new ArgumentException("Нельзя откликнуться на собственное объявление.");
 
+            var oldStatus = listing.Status;
+            var fsm = new ListingStateMachine(listing.Status);
+            listing.Status = fsm.Fire(ListingTrigger.Reserve);
+
+            var isGiving = listing.PostType is PostType.Give or PostType.Lend;
+            var created = new Transfer
+            {
+                Id = Guid.NewGuid(),
+                ListingId = listing.Id,
+                GiverId = isGiving ? listing.AuthorId : currentUserId,
+                ReceiverId = isGiving ? currentUserId : listing.AuthorId,
+                ExchangePointId = exchangePointId ?? listing.ExchangePointId,
+                Status = TransferStatus.Agreed,
+                GiverConfirmed = false,
+                ReceiverConfirmed = false,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            db.Transfers.Add(created);
+            await db.SaveChangesAsync(ct);
+
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
+
+            var evt = new ListingStatusChangedEvent(
+                listing.Id, created.Id, oldStatus, listing.Status,
+                created.GiverId, created.ReceiverId, DateTime.UtcNow);
+
+            return (created, evt);
+        });
+
+        await eventPublisher.PublishStatusChangedAsync(statusEvent);
         return transfer;
     }
 
     public async Task<Transfer> ConfirmTransferAsync(Guid transferId, Guid currentUserId, CancellationToken ct)
     {
-        var transfer = await db.Transfers
-            .Include(t => t.Listing)
-            .Include(t => t.Giver)
-            .Include(t => t.Receiver)
-            .FirstOrDefaultAsync(t => t.Id == transferId, ct)
-            ?? throw new KeyNotFoundException("Передача не найдена.");
-
-        if (transfer.Status is TransferStatus.Completed or TransferStatus.Cancelled)
-            throw new InvalidOperationException("Сделка уже завершена или отменена.");
-
-        if (currentUserId == transfer.GiverId)
-            transfer.GiverConfirmed = true;
-        else if (currentUserId == transfer.ReceiverId)
-            transfer.ReceiverConfirmed = true;
-        else
-            throw new UnauthorizedAccessException("Вы не являетесь участником этой передачи.");
-
-        var listing = transfer.Listing;
-        var oldStatus = listing.Status;
-        var fsm = new ListingStateMachine(listing.Status);
-
-        if (transfer.GiverConfirmed && transfer.ReceiverConfirmed)
+        var strategy = db.Database.CreateExecutionStrategy();
+        var (transfer, statusEvent) = await strategy.ExecuteAsync(async () =>
         {
-            listing.Status = fsm.Fire(ListingTrigger.Complete);
-            transfer.Status = TransferStatus.Completed;
-            transfer.CompletedAt = DateTime.UtcNow;
+            await using var transaction = db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct)
+                : null;
 
-            var points = listing.ExchangeFormat == ExchangeFormat.Points
-                ? listing.PointsPrice
-                : 10;
+            var entity = await db.Transfers
+                             .Include(t => t.Listing)
+                             .Include(t => t.Giver)
+                             .Include(t => t.Receiver)
+                             .FirstOrDefaultAsync(t => t.Id == transferId, ct)
+                         ?? throw new KeyNotFoundException("Передача не найдена.");
 
-            transfer.AwardedPoints = points;
+            if (entity.Status is TransferStatus.Completed or TransferStatus.Cancelled)
+                throw new InvalidOperationException("Сделка уже завершена или отменена.");
 
-            transfer.Giver.PointsBalance += points;
-            
-            db.PointTransactions.Add(new PointTransaction
+            if (currentUserId != entity.GiverId && currentUserId != entity.ReceiverId)
+                throw new UnauthorizedAccessException("Вы не являетесь участником этой передачи.");
+
+            var willGiverConfirm = entity.GiverConfirmed || currentUserId == entity.GiverId;
+            var willReceiverConfirm = entity.ReceiverConfirmed || currentUserId == entity.ReceiverId;
+
+            var listing = entity.Listing;
+            var oldStatus = listing.Status;
+            var fsm = new ListingStateMachine(listing.Status);
+
+            if (willGiverConfirm && willReceiverConfirm)
             {
-                Id = Guid.NewGuid(),
-                UserId = transfer.GiverId,
-                TransferId = transfer.Id,
-                Amount = points,
-                Type = PointTransactionType.TransferReward,
-                Description = $"Начисление за передачу вещи «{transfer.Listing.Title}»",
-                CreatedAt = DateTime.UtcNow
-            });
+                var points = listing.ExchangeFormat == ExchangeFormat.Points
+                    ? listing.PointsPrice
+                    : _points.FreeTransferBonus;
 
-            if (transfer.Listing.ExchangeFormat == ExchangeFormat.Points && points > 0)
-            {
-                db.PointTransactions.Add(new PointTransaction
+                if (listing.ExchangeFormat == ExchangeFormat.Points && points > 0)
                 {
-                    Id = Guid.NewGuid(),
-                    UserId = transfer.ReceiverId,
-                    TransferId = transfer.Id,
-                    Amount = -points,
-                    Type = PointTransactionType.TransferPayment,
-                    Description = $"Списание за получение вещи «{transfer.Listing.Title}»",
-                    CreatedAt = DateTime.UtcNow
-                });
+                    if (entity.Receiver.PointsBalance < points)
+                        throw new InvalidOperationException("Недостаточно баллов у получателя для завершения передачи.");
+                }
+
+                listing.Status = fsm.Fire(ListingTrigger.Complete);
+
+                entity.GiverConfirmed = true;
+                entity.ReceiverConfirmed = true;
+                entity.Status = TransferStatus.Completed;
+                entity.CompletedAt = DateTime.UtcNow;
+                entity.AwardedPoints = points;
+
+                if (points > 0)
+                {
+                    entity.Giver.PointsBalance += points;
+
+                    db.PointTransactions.Add(new PointTransaction
+                    {
+                        Id = Guid.NewGuid(),
+                        UserId = entity.GiverId,
+                        TransferId = entity.Id,
+                        Amount = points,
+                        Type = PointTransactionType.TransferReward,
+                        Description = $"Начисление за передачу вещи «{listing.Title}»",
+                        CreatedAt = entity.CompletedAt.Value
+                    });
+                }
+
+                if (listing.ExchangeFormat == ExchangeFormat.Points && points > 0)
+                {
+                    entity.Receiver.PointsBalance -= points;
+
+                    db.PointTransactions.Add(new PointTransaction
+                    {
+                        Id = Guid.NewGuid(),
+                        UserId = entity.ReceiverId,
+                        TransferId = entity.Id,
+                        Amount = -points,
+                        Type = PointTransactionType.TransferPayment,
+                        Description = $"Списание за получение вещи «{listing.Title}»",
+                        CreatedAt = entity.CompletedAt.Value
+                    });
+                }
+
+                // Расчёт эко-метрик по коэффициентам категории (для MVP количество = 1)
+                var category = await db.Categories
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(c => c.Id == listing.CategoryId, ct);
+
+                var weightKg = category?.DefaultWeightKg ?? 0m;
+                var co2Factor = category?.Co2PerKgFactor ?? 0m;
+                var co2Kg = Math.Round(weightKg * co2Factor, 2, MidpointRounding.AwayFromZero);
+
+                entity.CalculatedWeightKg = weightKg;
+                entity.CalculatedCo2Kg = co2Kg;
+                entity.Giver.SavedKgTotal += weightKg;
+                entity.Giver.SavedCo2Total += co2Kg;
+            }
+            else
+            {
+                entity.GiverConfirmed = willGiverConfirm;
+                entity.ReceiverConfirmed = willReceiverConfirm;
+
+                if (listing.Status == ListingStatus.Reserved)
+                {
+                    listing.Status = fsm.Fire(ListingTrigger.MarkTransferred);
+                    entity.Status = TransferStatus.Transferred;
+                }
             }
 
-            if (listing.ExchangeFormat == ExchangeFormat.Points)
-                transfer.Receiver.PointsBalance = Math.Max(0, transfer.Receiver.PointsBalance - points);
+            await db.SaveChangesAsync(ct);
 
-            // TODO: Подключить расчёт эко-метрик (CalculatedWeightKg, CalculatedCo2Kg, SavedKgTotal, SavedCo2Total)
-            // после утверждения формулы эко-трекера
-        }
-        else if (listing.Status == ListingStatus.Reserved)
-        {
-            listing.Status = fsm.Fire(ListingTrigger.MarkTransferred);
-            transfer.Status = TransferStatus.Transferred;
-        }
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
 
-        await db.SaveChangesAsync(ct);
+            var evt = oldStatus != listing.Status
+                ? new ListingStatusChangedEvent(
+                    listing.Id, entity.Id, oldStatus, listing.Status,
+                    entity.GiverId, entity.ReceiverId, DateTime.UtcNow)
+                : null;
 
-        if (oldStatus != listing.Status)
-        {
-            await eventPublisher.PublishStatusChangedAsync(new ListingStatusChangedEvent(
-                listing.Id, transfer.Id, oldStatus, listing.Status,
-                transfer.GiverId, transfer.ReceiverId, DateTime.UtcNow));
-        }
+            return (entity, evt);
+        });
+
+        if (statusEvent is not null)
+            await eventPublisher.PublishStatusChangedAsync(statusEvent);
 
         return transfer;
     }
 
     public async Task<Transfer> CancelTransferAsync(Guid transferId, Guid currentUserId, CancellationToken ct)
     {
-        var transfer = await db.Transfers
-            .Include(t => t.Listing)
-            .FirstOrDefaultAsync(t => t.Id == transferId, ct)
-            ?? throw new KeyNotFoundException("Передача не найдена.");
+        var strategy = db.Database.CreateExecutionStrategy();
+        var (transfer, statusEvent) = await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct)
+                : null;
 
-        if (currentUserId != transfer.GiverId && currentUserId != transfer.ReceiverId)
-            throw new UnauthorizedAccessException("Нет прав на отмену этой передачи.");
+            var entity = await db.Transfers
+                .Include(t => t.Listing)
+                .FirstOrDefaultAsync(t => t.Id == transferId, ct)
+                ?? throw new KeyNotFoundException("Передача не найдена.");
 
-        if (transfer.Status is TransferStatus.Completed or TransferStatus.Cancelled)
-            throw new InvalidOperationException("Завершённую или уже отменённую передачу нельзя отменить.");
+            if (currentUserId != entity.GiverId && currentUserId != entity.ReceiverId)
+                throw new UnauthorizedAccessException("Нет прав на отмену этой передачи.");
 
-        var listing = transfer.Listing;
-        var oldStatus = listing.Status;
-        var fsm = new ListingStateMachine(listing.Status);
+            if (entity.Status is TransferStatus.Completed or TransferStatus.Cancelled)
+                throw new InvalidOperationException("Завершённую или уже отменённую передачу нельзя отменить.");
 
-        listing.Status = fsm.Fire(ListingTrigger.CancelReservation);
-        transfer.Status = TransferStatus.Cancelled;
+            var listing = entity.Listing;
+            var oldStatus = listing.Status;
+            var fsm = new ListingStateMachine(listing.Status);
 
-        await db.SaveChangesAsync(ct);
+            listing.Status = fsm.Fire(ListingTrigger.CancelReservation);
+            entity.Status = TransferStatus.Cancelled;
 
-        await eventPublisher.PublishStatusChangedAsync(new ListingStatusChangedEvent(
-            listing.Id, transfer.Id, oldStatus, listing.Status,
-            transfer.GiverId, transfer.ReceiverId, DateTime.UtcNow));
+            await db.SaveChangesAsync(ct);
 
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
+
+            var evt = new ListingStatusChangedEvent(
+                listing.Id, entity.Id, oldStatus, listing.Status,
+                entity.GiverId, entity.ReceiverId, DateTime.UtcNow);
+
+            return (entity, evt);
+        });
+
+        await eventPublisher.PublishStatusChangedAsync(statusEvent);
         return transfer;
     }
 }
