@@ -1,22 +1,21 @@
 ﻿using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using kind_closet.Models.Entities;
+using kind_closet.Models.Options;
 using kind_closet.Services.Interfaces;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 
 namespace kind_closet.Services.Implementations;
 
-public class JwtTokenService(IConfiguration config) : IJwtTokenService
+public class JwtTokenService(IOptions<JwtOptions> options) : IJwtTokenService
 {
+    private readonly JwtOptions _jwt = options.Value;
+
     public string GenerateAccessToken(User user)
     {
-        var jwtSettings = config.GetSection("JwtSettings");
-        var secretKey = jwtSettings["Secret"]!;
-        var issuer = jwtSettings["Issuer"];
-        var audience = jwtSettings["Audience"];
-        var expiryMinutes = int.Parse(jwtSettings["ExpiryMinutes"]!);
-
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
@@ -24,14 +23,14 @@ public class JwtTokenService(IConfiguration config) : IJwtTokenService
             new(ClaimTypes.Role, user.Role.ToString())
         };
 
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey));
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwt.Secret));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var token = new JwtSecurityToken(
-            issuer,
-            audience,
-            claims,
-            expires: DateTime.UtcNow.AddMinutes(expiryMinutes),
+            issuer: _jwt.Issuer,
+            audience: _jwt.Audience,
+            claims: claims,
+            expires: DateTime.UtcNow.AddMinutes(_jwt.AccessTokenExpirationMinutes),
             signingCredentials: credentials);
 
         return new JwtSecurityTokenHandler().WriteToken(token);
@@ -39,6 +38,6 @@ public class JwtTokenService(IConfiguration config) : IJwtTokenService
 
     public string GenerateRefreshToken()
     {
-        return Guid.NewGuid().ToString("N"); // Простой уникальный токен
+        return Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
     }
 }

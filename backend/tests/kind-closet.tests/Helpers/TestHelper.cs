@@ -1,8 +1,11 @@
 ﻿using System.Security.Claims;
 using kind_closet.Data;
+using kind_closet.Services.Implementations;
+using kind_closet.Services.Interfaces;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace kind_closet.Tests.Helpers;
 
@@ -31,5 +34,17 @@ public static class TestHelper
         {
             HttpContext = new DefaultHttpContext { User = principal }
         };
+    }
+    
+    public static IS3UrlHelper CreateS3UrlHelper()
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["S3Storage:PublicUrl"] = "http://localhost:8333",
+                ["S3Storage:BucketName"] = "kind-closet-images"
+            })
+            .Build();
+        return new S3UrlHelper(config);
     }
 }

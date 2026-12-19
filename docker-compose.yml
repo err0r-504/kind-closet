@@ -75,8 +75,8 @@
       - JwtSettings__Secret=${JWT_SECRET}
       - JwtSettings__Issuer=${JWT_ISSUER}
       - JwtSettings__Audience=${JWT_AUDIENCE}
-      - JwtSettings__ExpiryMinutes=60
-      - JwtSettings__RefreshExpiryDays=30
+      - JwtSettings__AccessTokenExpirationMinutes=60
+      - JwtSettings__RefreshTokenExpirationDays=30
       # Секреты для S3. ServiceURL указывает на контейнер s3 внутри сети Docker
       - S3Storage__ServiceURL=http://s3:8333
       - S3Storage__PublicUrl=${S3_PUBLIC_URL:-http://localhost:8333}

@@ -6,17 +6,32 @@ namespace kind_closet.Data;
 
 public static class DbSeeder
 {
-    public static async Task SeedAsync(AppDbContext db, CancellationToken ct = default)
+    public static async Task SeedAsync(
+        AppDbContext db,
+        IConfiguration config,
+        bool isDevelopment,
+        CancellationToken ct = default)
     {
         await SeedCategoriesAsync(db, ct);
-        var organizer = await SeedUsersAsync(db, ct);
-        await SeedExchangePointsAsync(db, organizer.Id, ct);
         await SeedArticlesAsync(db, ct);
-        
-        if (!await db.ExchangePointCategories.AnyAsync())
+
+        var seedDemo = isDevelopment || config.GetValue<bool>("Seeding:EnableDemoData");
+        if (!seedDemo) return;
+
+        var defaultPassword = config["Seeding:DefaultPassword"];
+        if (string.IsNullOrWhiteSpace(defaultPassword))
         {
-            var points = await db.ExchangePoints.ToListAsync();
-            var validCategoryIds = (await db.Categories.Select(c => c.Id).ToListAsync()).ToHashSet();
+            if (!isDevelopment) return;
+            defaultPassword = "KindCloset123!";
+        }
+
+        var organizer = await SeedUsersAsync(db, defaultPassword, ct);
+        await SeedExchangePointsAsync(db, organizer.Id, ct);
+
+        if (!await db.ExchangePointCategories.AnyAsync(ct))
+        {
+            var points = await db.ExchangePoints.ToListAsync(ct);
+            var validCategoryIds = (await db.Categories.Select(c => c.Id).ToListAsync(ct)).ToHashSet();
             foreach (var point in points)
             {
                 foreach (var catId in point.AcceptedCategoryIds.Distinct().Where(validCategoryIds.Contains))
@@ -28,7 +43,7 @@ public static class DbSeeder
                     });
                 }
             }
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(ct);
         }
     }
 
@@ -64,12 +79,12 @@ public static class DbSeeder
         await db.SaveChangesAsync(ct);
     }
 
-    private static async Task<User> SeedUsersAsync(AppDbContext db, CancellationToken ct)
+    private static async Task<User> SeedUsersAsync(AppDbContext db, string defaultPassword, CancellationToken ct)
     {
         var existingOrganizer = await db.Users.FirstOrDefaultAsync(u => u.Email == "organizer@kindcloset.ru", ct);
         if (existingOrganizer is not null) return existingOrganizer;
 
-        var passwordHash = BCrypt.Net.BCrypt.EnhancedHashPassword("KindCloset123!");
+        var passwordHash = BCrypt.Net.BCrypt.EnhancedHashPassword(defaultPassword);
 
         var organizer = new User
         {
