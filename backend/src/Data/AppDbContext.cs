@@ -42,6 +42,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.Property(u => u.Rating).HasPrecision(3, 2);
             e.Property(u => u.SavedKgTotal).HasPrecision(10, 2);
             e.Property(u => u.SavedCo2Total).HasPrecision(10, 2);
+            e.HasQueryFilter(u => !u.IsDeleted);
+            e.Property<uint>("RowVersion").IsRowVersion();
         });
 
         // Category (самоссылающаяся иерархия)
@@ -87,6 +89,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasKey(l => l.Id);
             e.HasIndex(l => new { l.Status, l.City, l.CategoryId, l.ExchangeFormat });
             e.HasIndex(l => l.CreatedAt);
+            e.Property<uint>("RowVersion").IsRowVersion();
 
             e.HasOne(l => l.Author)
                 .WithMany(u => u.Listings)
@@ -121,6 +124,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasIndex(t => new { t.ListingId, t.Status });
             e.Property(t => t.CalculatedWeightKg).HasPrecision(8, 3);
             e.Property(t => t.CalculatedCo2Kg).HasPrecision(8, 3);
+            e.Property<uint>("RowVersion").IsRowVersion();
 
             e.HasOne(t => t.Listing)
                 .WithMany(l => l.Transfers)

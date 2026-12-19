@@ -203,7 +203,7 @@ public class AdminService(AppDbContext db) : IAdminService
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
-        var query = db.Users.AsNoTracking();
+        var query = db.Users.IgnoreQueryFilters().AsNoTracking();
 
         if (role.HasValue)
             query = query.Where(u => u.Role == role.Value);
@@ -237,8 +237,8 @@ public class AdminService(AppDbContext db) : IAdminService
         if (!Enum.IsDefined(newRole))
             throw new ArgumentException("Некорректная роль пользователя.");
 
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == targetUserId, ct)
-            ?? throw new KeyNotFoundException("Пользователь не найден.");
+        var user = await db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Id == targetUserId, ct) 
+                   ?? throw new KeyNotFoundException("Пользователь не найден.");
 
         if (user.IsDeleted)
             throw new InvalidOperationException("Нельзя изменить роль удалённого пользователя.");
@@ -301,7 +301,7 @@ public class AdminService(AppDbContext db) : IAdminService
         periodDays = Math.Clamp(periodDays, 1, 365);
         var since = DateTime.UtcNow.AddDays(-periodDays);
 
-        var totalUsers = await db.Users.CountAsync(ct);
+        var totalUsers = await db.Users.IgnoreQueryFilters().CountAsync(ct);
         var activeUsers = await db.Users.CountAsync(u => !u.IsDeleted, ct);
         var usersByRole = await db.Users
             .Where(u => !u.IsDeleted)
