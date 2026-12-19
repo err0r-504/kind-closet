@@ -2,7 +2,11 @@
 
 namespace kind_closet.Models.DTOs;
 
-public record RegisterRequest(string EmailOrPhone, string Password, string Name, string City);
+public record RegisterRequest(
+    string EmailOrPhone,
+    string Password,
+    string? Name = null,
+    string? City = null);
 public record LoginRequest(string EmailOrPhone, string Password);
 public record RefreshTokenRequest(string RefreshToken);
 public record AuthTokensResponse(string AccessToken, string RefreshToken, DateTime ExpiresAt);

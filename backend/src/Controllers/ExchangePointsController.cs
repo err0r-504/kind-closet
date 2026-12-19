@@ -13,7 +13,8 @@ namespace kind_closet.Controllers;
 [Route("api/v1/exchange-points")]
 public class ExchangePointsController(
     AppDbContext db,
-    IExchangePointOperationsService pointOperationsService) : ControllerBase
+    IExchangePointOperationsService pointOperationsService,
+    IS3UrlHelper s3UrlHelper) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<List<ExchangePointMarkerDto>>> GetPoints(
@@ -48,17 +49,45 @@ public class ExchangePointsController(
     {
         var point = await db.ExchangePoints
             .AsNoTracking()
-            .Include(p => p.Listings.Where(l => l.Status == ListingStatus.Published))
-            .ThenInclude(l => l.Images)
             .FirstOrDefaultAsync(p => p.Id == id, ct);
 
         if (point is null) return NotFound();
 
-        var activeListings = point.Listings.Select(l => new ListingCardDto(
-            l.Id, l.Title, l.PostType, l.Condition, l.ExchangeFormat,
-            l.PointsPrice, l.City, l.Status,
-            l.Images.OrderBy(i => i.SortOrder).Select(i => i.ThumbnailObjectKey).FirstOrDefault(),
-            l.CreatedAt)).ToList();
+        var rawActiveListings = await db.Listings
+            .AsNoTracking()
+            .Where(l => l.ExchangePointId == point.Id && l.Status == ListingStatus.Published)
+            .OrderByDescending(l => l.CreatedAt)
+            .Select(l => new
+            {
+                l.Id,
+                l.Title,
+                l.PostType,
+                l.Condition,
+                l.ExchangeFormat,
+                l.PointsPrice,
+                l.City,
+                l.Status,
+                ThumbnailKey = l.Images
+                    .OrderBy(i => i.SortOrder)
+                    .Select(i => i.ThumbnailObjectKey)
+                    .FirstOrDefault(),
+                l.CreatedAt
+            })
+            .ToListAsync(ct);
+
+        var activeListings = rawActiveListings
+            .Select(l => new ListingCardDto(
+                l.Id,
+                l.Title,
+                l.PostType,
+                l.Condition,
+                l.ExchangeFormat,
+                l.PointsPrice,
+                l.City,
+                l.Status,
+                s3UrlHelper.BuildPublicUrl(l.ThumbnailKey),
+                l.CreatedAt))
+            .ToList();
 
         return Ok(new ExchangePointDetailsDto(
             point.Id, point.OrganizerId, point.Title, point.City, point.Address,

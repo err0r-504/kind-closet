@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace kind_closet.Services.Implementations;
 
-public class ExchangePointOperationsService(AppDbContext db) : IExchangePointOperationsService
+public class ExchangePointOperationsService(AppDbContext db, IS3UrlHelper s3UrlHelper) : IExchangePointOperationsService
 {
     private const int PointsPerKg = 10;
     private const int MinAcceptPoints = 5;
@@ -43,7 +43,6 @@ public class ExchangePointOperationsService(AppDbContext db) : IExchangePointOpe
 
             point.AcceptedCategoryIds = distinctIds;
 
-            // Синхронизируем связующую таблицу ExchangePointCategories
             var toRemove = point.PointCategories
                 .Where(pc => !distinctIds.Contains(pc.CategoryId))
                 .ToList();
@@ -62,11 +61,21 @@ public class ExchangePointOperationsService(AppDbContext db) : IExchangePointOpe
 
         await db.SaveChangesAsync(ct);
 
-        var activeListings = point.Listings.Select(l => new ListingCardDto(
-            l.Id, l.Title, l.PostType, l.Condition, l.ExchangeFormat,
-            l.PointsPrice, l.City, l.Status,
-            l.Images.OrderBy(i => i.SortOrder).Select(i => i.ThumbnailObjectKey).FirstOrDefault(),
-            l.CreatedAt)).ToList();
+        var activeListings = point.Listings
+            .OrderByDescending(l => l.CreatedAt)
+            .Select(l => new ListingCardDto(
+                l.Id,
+                l.Title,
+                l.PostType,
+                l.Condition,
+                l.ExchangeFormat,
+                l.PointsPrice,
+                l.City,
+                l.Status,
+                s3UrlHelper.BuildPublicUrl(
+                    l.Images.OrderBy(i => i.SortOrder).Select(i => i.ThumbnailObjectKey).FirstOrDefault()),
+                l.CreatedAt))
+            .ToList();
 
         return new ExchangePointDetailsDto(
             point.Id, point.OrganizerId, point.Title, point.City, point.Address,

@@ -43,7 +43,7 @@ public class ExchangePointOperationsServiceTests
         db.PointStaff.Add(new PointStaff { ExchangePointId = point.Id, UserId = volunteer.Id, Role = PointStaffRole.Volunteer });
         await db.SaveChangesAsync();
 
-        var service = new ExchangePointOperationsService(db);
+        var service = new ExchangePointOperationsService(db, TestHelper.CreateS3UrlHelper());
 
         var result = await service.RecordInventoryOperationAsync(
             point.Id,
@@ -71,7 +71,7 @@ public class ExchangePointOperationsServiceTests
     {
         await using var db = TestHelper.CreateInMemoryDb();
         var (_, volunteer, client, point, _) = await SeedBaseAsync(db);
-        var service = new ExchangePointOperationsService(db);
+        var service = new ExchangePointOperationsService(db, TestHelper.CreateS3UrlHelper());
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             service.RecordInventoryOperationAsync(
@@ -90,7 +90,7 @@ public class ExchangePointOperationsServiceTests
         db.Categories.Add(new Category { Id = 2 });
         await db.SaveChangesAsync();
 
-        var service = new ExchangePointOperationsService(db);
+        var service = new ExchangePointOperationsService(db, TestHelper.CreateS3UrlHelper());
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.RecordInventoryOperationAsync(
@@ -106,7 +106,7 @@ public class ExchangePointOperationsServiceTests
     {
         await using var db = TestHelper.CreateInMemoryDb();
         var (organizer, _, client, point, _) = await SeedBaseAsync(db);
-        var service = new ExchangePointOperationsService(db);
+        var service = new ExchangePointOperationsService(db, TestHelper.CreateS3UrlHelper());
 
         var sorted = await service.RecordInventoryOperationAsync(
             point.Id, organizer.Id, UserRole.Organizer, InventoryOperationType.Sorted,
@@ -129,7 +129,7 @@ public class ExchangePointOperationsServiceTests
         db.Categories.AddRange(new Category { Id = 2 }, new Category { Id = 3 });
         await db.SaveChangesAsync();
 
-        var service = new ExchangePointOperationsService(db);
+        var service = new ExchangePointOperationsService(db, TestHelper.CreateS3UrlHelper());
 
         var updated = await service.UpdatePointAsync(
             point.Id, organizer.Id, UserRole.Organizer,
@@ -151,7 +151,7 @@ public class ExchangePointOperationsServiceTests
     {
         await using var db = TestHelper.CreateInMemoryDb();
         var (organizer, volunteer, _, point, _) = await SeedBaseAsync(db);
-        var service = new ExchangePointOperationsService(db);
+        var service = new ExchangePointOperationsService(db, TestHelper.CreateS3UrlHelper());
 
         await service.AssignStaffAsync(
             point.Id, organizer.Id, UserRole.Organizer,
@@ -187,7 +187,7 @@ public class ExchangePointOperationsServiceTests
     {
         await using var db = TestHelper.CreateInMemoryDb();
         var (organizer, volunteer, _, point, _) = await SeedBaseAsync(db);
-        var service = new ExchangePointOperationsService(db);
+        var service = new ExchangePointOperationsService(db, TestHelper.CreateS3UrlHelper());
 
         var start = DateTime.UtcNow.AddDays(1);
         var shift = await service.CreateShiftAsync(
@@ -206,7 +206,7 @@ public class ExchangePointOperationsServiceTests
         db.PointStaff.Add(new PointStaff { ExchangePointId = point.Id, UserId = volunteer.Id, Role = PointStaffRole.Volunteer });
         await db.SaveChangesAsync();
 
-        var service = new ExchangePointOperationsService(db);
+        var service = new ExchangePointOperationsService(db, TestHelper.CreateS3UrlHelper());
         var start = DateTime.UtcNow.AddDays(1);
         var shift = await service.CreateShiftAsync(
             point.Id, organizer.Id, UserRole.Organizer,

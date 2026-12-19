@@ -19,14 +19,14 @@ public class RegisterRequestValidator : AbstractValidator<RegisterRequest>
             .MaximumLength(128);
 
         RuleFor(x => x.Name)
-            .NotEmpty().WithMessage("Имя обязательно.")
-            .Length(2, 100)
-            .MustNotContainHtml();
+            .Length(2, 100).WithMessage("Имя должно содержать от 2 до 100 символов.")
+            .MustNotContainHtml()
+            .When(x => !string.IsNullOrWhiteSpace(x.Name));
 
         RuleFor(x => x.City)
-            .NotEmpty().WithMessage("Город обязателен.")
-            .Length(2, 100)
-            .MustNotContainHtml();
+            .Length(2, 100).WithMessage("Город должен содержать от 2 до 100 символов.")
+            .MustNotContainHtml()
+            .When(x => !string.IsNullOrWhiteSpace(x.City));
     }
 }
 
