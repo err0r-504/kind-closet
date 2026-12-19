@@ -15,13 +15,19 @@ public class ListingStateMachine : IListingStateMachine
         _machine = new StateMachine<ListingStatus, ListingTrigger>(initialState);
 
         _machine.Configure(ListingStatus.Draft)
+            .Permit(ListingTrigger.SubmitForModeration, ListingStatus.OnModeration)
+            .Permit(ListingTrigger.Cancel, ListingStatus.Cancelled);
+
+        _machine.Configure(ListingStatus.OnModeration)
             .Permit(ListingTrigger.Publish, ListingStatus.Published)
+            .Permit(ListingTrigger.Reject, ListingStatus.Rejected)
             .Permit(ListingTrigger.RequestChanges, ListingStatus.ChangesRequested)
             .Permit(ListingTrigger.Cancel, ListingStatus.Cancelled);
 
         _machine.Configure(ListingStatus.Published)
             .Permit(ListingTrigger.Reserve, ListingStatus.Reserved)
             .Permit(ListingTrigger.RequestChanges, ListingStatus.ChangesRequested)
+            .PermitReentry(ListingTrigger.Republish)
             .Permit(ListingTrigger.Cancel, ListingStatus.Cancelled);
 
         _machine.Configure(ListingStatus.Reserved)
@@ -36,8 +42,15 @@ public class ListingStateMachine : IListingStateMachine
             .Permit(ListingTrigger.Cancel, ListingStatus.Cancelled);
 
         _machine.Configure(ListingStatus.ChangesRequested)
-            .Permit(ListingTrigger.Resubmit, ListingStatus.Draft)
+            .Permit(ListingTrigger.Resubmit, ListingStatus.OnModeration)
+            .Permit(ListingTrigger.Reject, ListingStatus.Rejected)
             .Permit(ListingTrigger.Cancel, ListingStatus.Cancelled);
+
+        _machine.Configure(ListingStatus.Rejected)
+            .Permit(ListingTrigger.Cancel, ListingStatus.Cancelled);
+
+        _machine.Configure(ListingStatus.Cancelled)
+            .Permit(ListingTrigger.Republish, ListingStatus.Published);
     }
 
     public bool CanFire(ListingTrigger trigger) => _machine.CanFire(trigger);

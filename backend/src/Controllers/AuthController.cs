@@ -44,8 +44,8 @@ public class AuthController(
         {
             Email = email,
             Phone = phone,
-            Name = request.Name,
-            City = request.City,
+            Name = string.IsNullOrWhiteSpace(request.Name) ? "Участник" : request.Name.Trim(),
+            City = string.IsNullOrWhiteSpace(request.City) ? "Не указан" : request.City.Trim(),
             PasswordHash = BCrypt.Net.BCrypt.EnhancedHashPassword(request.Password)
         };
 

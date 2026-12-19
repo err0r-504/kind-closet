@@ -10,28 +10,54 @@ namespace kind_closet.Tests.Controllers;
 public class ModerationControllerTests
 {
     [Fact]
-    public async Task GetListingsForModeration_ReturnsOnlyRequestedStatus()
+    public async Task GetListingsForModeration_WithStatus_ReturnsOnlyRequestedStatus()
+    {
+        await using var db = TestHelper.CreateInMemoryDb();
+        var author = new User { Id = Guid.NewGuid(), Name = "Автор", City = "Москва", PasswordHash = "secret-hash" };
+        db.Users.Add(author);
+        db.Listings.AddRange(
+            new Listing { Id = Guid.NewGuid(), AuthorId = author.Id, Title = "На проверке", Description = "Ок", City = "Москва", Status = ListingStatus.OnModeration },
+            new Listing { Id = Guid.NewGuid(), AuthorId = author.Id, Title = "Отклонено", Description = "Ок", City = "Москва", Status = ListingStatus.Rejected },
+            new Listing { Id = Guid.NewGuid(), AuthorId = author.Id, Title = "Опубликовано", Description = "Ок", City = "Москва", Status = ListingStatus.Published }
+        );
+        await db.SaveChangesAsync();
+
+        var controller = new ModerationController(db, TestHelper.CreateS3UrlHelper());
+        var result = await controller.GetListingsForModeration(ListingStatus.OnModeration, CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var listings = Assert.IsType<List<ModerationListingDto>>(ok.Value);
+        Assert.Single(listings);
+        Assert.Equal("На проверке", listings[0].Title);
+        Assert.Equal("Автор", listings[0].AuthorName);
+    }
+
+    [Fact]
+    public async Task GetListingsForModeration_NullStatus_ReturnsAllModerationStatuses()
     {
         await using var db = TestHelper.CreateInMemoryDb();
         var author = new User { Id = Guid.NewGuid(), Name = "Автор", City = "Москва" };
         db.Users.Add(author);
         db.Listings.AddRange(
+            new Listing { Id = Guid.NewGuid(), AuthorId = author.Id, Title = "На модерации", Description = "Ок", City = "Москва", Status = ListingStatus.OnModeration },
+            new Listing { Id = Guid.NewGuid(), AuthorId = author.Id, Title = "Отклонено", Description = "Ок", City = "Москва", Status = ListingStatus.Rejected },
+            new Listing { Id = Guid.NewGuid(), AuthorId = author.Id, Title = "На доработке", Description = "Ок", City = "Москва", Status = ListingStatus.ChangesRequested },
             new Listing { Id = Guid.NewGuid(), AuthorId = author.Id, Title = "Черновик", Description = "Ок", City = "Москва", Status = ListingStatus.Draft },
             new Listing { Id = Guid.NewGuid(), AuthorId = author.Id, Title = "Опубликовано", Description = "Ок", City = "Москва", Status = ListingStatus.Published }
         );
         await db.SaveChangesAsync();
 
-        var controller = new ModerationController(db);
-        var result = await controller.GetListingsForModeration(ListingStatus.Draft, CancellationToken.None);
+        var controller = new ModerationController(db, TestHelper.CreateS3UrlHelper());
+        var result = await controller.GetListingsForModeration(null, CancellationToken.None);
 
-        var ok = Assert.IsType<OkObjectResult>(result);
-        var listings = Assert.IsAssignableFrom<IEnumerable<Listing>>(ok.Value).ToList();
-        Assert.Single(listings);
-        Assert.Equal("Черновик", listings[0].Title);
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        var listings = Assert.IsType<List<ModerationListingDto>>(ok.Value);
+        Assert.Equal(3, listings.Count);
+        Assert.DoesNotContain(listings, l => l.Status is ListingStatus.Draft or ListingStatus.Published);
     }
 
     [Fact]
-    public async Task ApproveListing_DraftListing_SetsPublished()
+    public async Task ApproveListing_OnModerationListing_SetsPublished()
     {
         await using var db = TestHelper.CreateInMemoryDb();
         var listing = new Listing
@@ -41,20 +67,23 @@ public class ModerationControllerTests
             Title = "На проверку",
             Description = "Ок",
             City = "Москва",
-            Status = ListingStatus.Draft
+            Status = ListingStatus.OnModeration,
+            ModerationComment = "Старый комментарий"
         };
         db.Listings.Add(listing);
         await db.SaveChangesAsync();
 
-        var controller = new ModerationController(db);
+        var controller = new ModerationController(db, TestHelper.CreateS3UrlHelper());
         var result = await controller.ApproveListing(listing.Id, CancellationToken.None);
 
         Assert.IsType<OkResult>(result);
-        Assert.Equal(ListingStatus.Published, (await db.Listings.FindAsync(listing.Id))!.Status);
+        var updated = await db.Listings.FindAsync(listing.Id);
+        Assert.Equal(ListingStatus.Published, updated!.Status);
+        Assert.Null(updated.ModerationComment);
     }
 
     [Fact]
-    public async Task RejectListing_DraftListing_SetsCancelled()
+    public async Task RejectListing_OnModerationListing_SetsRejectedAndComment()
     {
         await using var db = TestHelper.CreateInMemoryDb();
         var listing = new Listing
@@ -64,23 +93,25 @@ public class ModerationControllerTests
             Title = "Нарушение правил",
             Description = "Ок",
             City = "Москва",
-            Status = ListingStatus.Draft
+            Status = ListingStatus.OnModeration
         };
         db.Listings.Add(listing);
         await db.SaveChangesAsync();
 
-        var controller = new ModerationController(db);
+        var controller = new ModerationController(db, TestHelper.CreateS3UrlHelper());
         var result = await controller.RejectListing(
             listing.Id,
             new RejectListingRequest("Нет фотографий вещи"),
             CancellationToken.None);
 
         Assert.IsType<OkResult>(result);
-        Assert.Equal(ListingStatus.Cancelled, (await db.Listings.FindAsync(listing.Id))!.Status);
+        var updated = await db.Listings.FindAsync(listing.Id);
+        Assert.Equal(ListingStatus.Rejected, updated!.Status);
+        Assert.Equal("Нет фотографий вещи", updated.ModerationComment);
     }
-    
+
     [Fact]
-    public async Task RequestChanges_DraftListing_SetsChangesRequestedAndComment()
+    public async Task RequestChanges_OnModerationListing_SetsChangesRequestedAndComment()
     {
         await using var db = TestHelper.CreateInMemoryDb();
         var listing = new Listing
@@ -90,12 +121,12 @@ public class ModerationControllerTests
             Title = "Пальто",
             Description = "Описание",
             City = "Москва",
-            Status = ListingStatus.Draft
+            Status = ListingStatus.OnModeration
         };
         db.Listings.Add(listing);
         await db.SaveChangesAsync();
 
-        var controller = new ModerationController(db);
+        var controller = new ModerationController(db, TestHelper.CreateS3UrlHelper());
         var result = await controller.RequestChanges(
             listing.Id,
             new RequestChangesDto("Добавьте фото этикетки и уточните размер"),
@@ -121,7 +152,7 @@ public class ModerationControllerTests
         );
         await db.SaveChangesAsync();
 
-        var controller = new ModerationController(db);
+        var controller = new ModerationController(db, TestHelper.CreateS3UrlHelper());
         var result = await controller.GetComplaints("Pending", page: 1, pageSize: 10, CancellationToken.None);
 
         var ok = Assert.IsType<OkObjectResult>(result.Result);
@@ -142,7 +173,7 @@ public class ModerationControllerTests
         db.Set<Complaint>().Add(complaint);
         await db.SaveChangesAsync();
 
-        var controller = new ModerationController(db);
+        var controller = new ModerationController(db, TestHelper.CreateS3UrlHelper());
         TestHelper.AttachUser(controller, moderatorId, "Moderator");
 
         var result = await controller.ResolveComplaint(
@@ -166,7 +197,7 @@ public class ModerationControllerTests
         db.Set<Complaint>().Add(complaint);
         await db.SaveChangesAsync();
 
-        var controller = new ModerationController(db);
+        var controller = new ModerationController(db, TestHelper.CreateS3UrlHelper());
         TestHelper.AttachUser(controller, Guid.NewGuid(), "Moderator");
 
         var result = await controller.ResolveComplaint(

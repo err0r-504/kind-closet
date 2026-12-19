@@ -3,6 +3,8 @@ using kind_closet.Data;
 using kind_closet.Models.DTOs;
 using kind_closet.Models.Entities;
 using kind_closet.Models.Enums;
+using kind_closet.Services.Implementations;
+using kind_closet.Services.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,29 +13,26 @@ namespace kind_closet.Controllers;
 
 [ApiController]
 [Route("api/v1/listings")]
-public class ListingsController(AppDbContext db, IConfiguration config) : ControllerBase
+public class ListingsController(AppDbContext db, IS3UrlHelper s3UrlHelper) : ControllerBase
 {
-    private readonly string _s3PublicUrl = (config["S3Storage:PublicUrl"] ?? config["S3Storage:ServiceURL"])!.TrimEnd('/');
-    private readonly string _bucketName = config["S3Storage:BucketName"]!;
-
     [HttpGet]
     public async Task<ActionResult<object>> GetListings([FromQuery] ListingFilterQuery filter, CancellationToken ct)
     {
         var query = db.Listings.AsNoTracking()
-            .Include(l => l.Images)
             .Where(l => l.Status == ListingStatus.Published);
 
-        // Фильтрация по базовым параметрам
         if (!string.IsNullOrWhiteSpace(filter.City)) query = query.Where(l => l.City == filter.City);
         if (filter.CategoryId.HasValue) query = query.Where(l => l.CategoryId == filter.CategoryId.Value);
-        if (filter.PostType.HasValue) query = query.Where(l => l.PostType == filter.PostType.Value);
-        if (filter.ExchangeFormat.HasValue) query = query.Where(l => l.ExchangeFormat == filter.ExchangeFormat.Value);
+        if (filter.PostType is { Length: > 0 })
+            query = query.Where(l => filter.PostType.Contains(l.PostType));
+        if (filter.ExchangeFormat is { Length: > 0 })
+            query = query.Where(l => filter.ExchangeFormat.Contains(l.ExchangeFormat));
+        if (filter.Condition is { Length: > 0 })
+            query = query.Where(l => filter.Condition.Contains(l.Condition));
 
-        // Фильтрация по цене (баллам)
         if (filter.MinPrice.HasValue) query = query.Where(l => l.PointsPrice >= filter.MinPrice.Value);
         if (filter.MaxPrice.HasValue) query = query.Where(l => l.PointsPrice <= filter.MaxPrice.Value);
 
-        // Полнотекстовый поиск по названию и описанию (pg_trgm ILike)
         if (!string.IsNullOrWhiteSpace(filter.SearchQuery))
         {
             var search = $"%{filter.SearchQuery}%";
@@ -41,24 +40,50 @@ public class ListingsController(AppDbContext db, IConfiguration config) : Contro
         }
 
         var totalCount = await query.CountAsync(ct);
-        
-        var listings = await query
+
+        var rawListings = await query
             .OrderByDescending(l => l.CreatedAt)
             .Skip((filter.Page - 1) * filter.PageSize)
             .Take(filter.PageSize)
-            .Select(l => new ListingCardDto(
-                l.Id, l.Title, l.PostType, l.Condition, l.ExchangeFormat, l.PointsPrice, l.City, l.Status,
-                l.Images.OrderBy(i => i.SortOrder).Select(i => $"{_s3PublicUrl}/{_bucketName}/{i.ThumbnailObjectKey}").FirstOrDefault(),
-                l.CreatedAt))
+            .Select(l => new
+            {
+                l.Id,
+                l.Title,
+                l.PostType,
+                l.Condition,
+                l.ExchangeFormat,
+                l.PointsPrice,
+                l.City,
+                l.Status,
+                ThumbnailKey = l.Images
+                    .OrderBy(i => i.SortOrder)
+                    .Select(i => i.ThumbnailObjectKey)
+                    .FirstOrDefault(),
+                l.CreatedAt
+            })
             .ToListAsync(ct);
 
-        return Ok(new 
-        { 
-            TotalCount = totalCount, 
-            Page = filter.Page, 
-            PageSize = filter.PageSize, 
+        var listings = rawListings
+            .Select(l => new ListingCardDto(
+                l.Id,
+                l.Title,
+                l.PostType,
+                l.Condition,
+                l.ExchangeFormat,
+                l.PointsPrice,
+                l.City,
+                l.Status,
+                s3UrlHelper.BuildPublicUrl(l.ThumbnailKey),
+                l.CreatedAt))
+            .ToList();
+
+        return Ok(new
+        {
+            TotalCount = totalCount,
+            Page = filter.Page,
+            PageSize = filter.PageSize,
             TotalPages = (int)Math.Ceiling(totalCount / (double)filter.PageSize),
-            Items = listings 
+            Items = listings
         });
     }
 
@@ -73,47 +98,31 @@ public class ListingsController(AppDbContext db, IConfiguration config) : Contro
 
         if (listing is null) return NotFound();
 
-        listing.ViewsCount++;
-        await db.SaveChangesAsync(ct);
+        if (listing.Status != ListingStatus.Published)
+        {
+            var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            var isAuthor = Guid.TryParse(userIdClaim, out var currentUserId)
+                           && listing.AuthorId == currentUserId;
+            var isStaff = User.IsInRole(nameof(UserRole.Moderator))
+                          || User.IsInRole(nameof(UserRole.Admin));
 
-        var dto = new ListingDetailsDto(
-            listing.Id, 
-            listing.Title, 
-            listing.Description, 
-            listing.CategoryId, 
-            listing.Category.Name, 
-            listing.PostType, 
-            listing.Condition, 
-            listing.Dimensions, 
-            listing.ExchangeFormat, 
-            listing.PointsPrice, 
-            listing.City, 
-            listing.Address, 
-            listing.Latitude, 
-            listing.Longitude, 
-            listing.ExchangePointId, 
-            listing.Status, 
-            listing.ViewsCount, 
-            listing.ModerationComment, // Добавлено новое поле из модели
-            listing.AuthorId, 
-            listing.Author.Name, 
-            listing.Author.Rating,
-            listing.Author.AvatarObjectKey != null ? $"{_s3PublicUrl}/{_bucketName}/{listing.Author.AvatarObjectKey}" : null, // Учтен S3 endpoint
-            listing.Images.OrderBy(i => i.SortOrder).Select(i => new ListingImageDto(
-                i.Id, 
-                $"{_s3PublicUrl}/{_bucketName}/{i.OriginalObjectKey}", 
-                $"{_s3PublicUrl}/{_bucketName}/{i.ThumbnailObjectKey}",
-                i.SortOrder)).ToList(), // Добавлен SortOrder
-            listing.CreatedAt, 
-            listing.ExpiresAt
-        );
+            if (!isAuthor && !isStaff)
+                return NotFound();
+        }
+        else
+        {
+            listing.ViewsCount++;
+            await db.SaveChangesAsync(ct);
+        }
 
-        return Ok(dto);
+        return Ok(MapToDetailsDto(listing, listing.Category, listing.Author));
     }
 
     [HttpPost]
     [Authorize]
-    public async Task<IActionResult> CreateListing([FromBody] CreateListingRequest request, CancellationToken ct)
+    public async Task<ActionResult<ListingDetailsDto>> CreateListing(
+        [FromBody] CreateListingRequest request,
+        CancellationToken ct)
     {
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -133,14 +142,20 @@ public class ListingsController(AppDbContext db, IConfiguration config) : Contro
             Address = request.Address,
             Latitude = request.Latitude,
             Longitude = request.Longitude,
-            Status = ListingStatus.Draft, // Отправляем на модерацию
+            Status = ListingStatus.OnModeration,
             ExpiresAt = DateTime.UtcNow.AddDays(request.ExpireDays)
         };
 
         db.Listings.Add(listing);
         await db.SaveChangesAsync(ct);
 
-        return CreatedAtAction(nameof(GetListingById), new { id = listing.Id }, listing.Id);
+        var category = await db.Categories.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == listing.CategoryId, ct);
+        var author = await db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == userId, ct);
+
+        var dto = MapToDetailsDto(listing, category, author);
+        return CreatedAtAction(nameof(GetListingById), new { id = listing.Id }, dto);
     }
 
     [HttpPatch("{id:guid}")]
@@ -177,8 +192,14 @@ public class ListingsController(AppDbContext db, IConfiguration config) : Contro
         if (listing is null) return NotFound();
         if (listing.AuthorId != userId) return Forbid();
 
-        // Soft delete: переводим в статус Отменено, чтобы не ломать логику истории и чатов
-        listing.Status = ListingStatus.Cancelled;
+        if (listing.Status == ListingStatus.Cancelled)
+            return NoContent();
+
+        var fsm = new ListingStateMachine(listing.Status);
+        if (!fsm.CanFire(ListingTrigger.Cancel))
+            return Conflict($"Нельзя отменить объявление в статусе '{listing.Status}'.");
+
+        listing.Status = fsm.Fire(ListingTrigger.Cancel);
         await db.SaveChangesAsync(ct);
 
         return NoContent();
@@ -189,14 +210,37 @@ public class ListingsController(AppDbContext db, IConfiguration config) : Contro
     public async Task<IActionResult> Republish([FromRoute] Guid id, [FromQuery] int durationDays = 14, CancellationToken ct = default)
     {
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        
+
         var listing = await db.Listings.FirstOrDefaultAsync(l => l.Id == id && l.AuthorId == userId, ct);
         if (listing is null) return NotFound("Объявление не найдено или доступ запрещен.");
 
-        // Возвращаем в активный статус и обновляем срок действия
-        listing.Status = ListingStatus.Published;
+        var fsm = new ListingStateMachine(listing.Status);
+        if (!fsm.CanFire(ListingTrigger.Republish))
+            return Conflict($"Нельзя повторно опубликовать объявление в статусе '{listing.Status}'.");
+
+        listing.Status = fsm.Fire(ListingTrigger.Republish);
         listing.ExpiresAt = DateTime.UtcNow.AddDays(durationDays);
-        
+
+        await db.SaveChangesAsync(ct);
+        return NoContent();
+    }
+
+    [HttpPost("{id:guid}/resubmit")]
+    [Authorize]
+    public async Task<IActionResult> Resubmit([FromRoute] Guid id, CancellationToken ct = default)
+    {
+        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+
+        var listing = await db.Listings.FirstOrDefaultAsync(l => l.Id == id && l.AuthorId == userId, ct);
+        if (listing is null) return NotFound("Объявление не найдено или доступ запрещен.");
+
+        var fsm = new ListingStateMachine(listing.Status);
+        if (!fsm.CanFire(ListingTrigger.Resubmit))
+            return Conflict($"Нельзя отправить на повторную модерацию объявление в статусе '{listing.Status}'.");
+
+        listing.Status = fsm.Fire(ListingTrigger.Resubmit);
+        listing.ModerationComment = null;
+
         await db.SaveChangesAsync(ct);
         return NoContent();
     }
@@ -206,24 +250,58 @@ public class ListingsController(AppDbContext db, IConfiguration config) : Contro
     public async Task<IActionResult> ReportListing([FromRoute] Guid id, [FromBody] ReportRequest request, CancellationToken ct)
     {
         var reporterId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        
-        // Проверяем существование объявления перед созданием жалобы
+
         var listingExists = await db.Listings.AnyAsync(l => l.Id == id, ct);
         if (!listingExists) return NotFound("Объявление не найдено.");
 
-        var complaint = new Complaint 
-        { 
-            Id = Guid.NewGuid(), 
-            ReporterId = reporterId, 
-            ListingId = id, 
-            Reason = request.Reason, 
-            Status = "Pending", // Статус модерации по умолчанию
-            CreatedAt = DateTime.UtcNow 
+        var complaint = new Complaint
+        {
+            Id = Guid.NewGuid(),
+            ReporterId = reporterId,
+            ListingId = id,
+            Reason = request.Reason,
+            Status = "Pending",
+            CreatedAt = DateTime.UtcNow
         };
-        
+
         db.Complaints.Add(complaint);
         await db.SaveChangesAsync(ct);
-        
+
         return Ok(new { Message = "Жалоба успешно отправлена на модерацию." });
     }
+
+    private ListingDetailsDto MapToDetailsDto(Listing listing, Category? category, User? author) => new(
+        listing.Id,
+        listing.Title,
+        listing.Description,
+        listing.CategoryId,
+        category?.Name ?? string.Empty,
+        listing.PostType,
+        listing.Condition,
+        listing.Dimensions,
+        listing.ExchangeFormat,
+        listing.PointsPrice,
+        listing.City,
+        listing.Address,
+        listing.Latitude,
+        listing.Longitude,
+        listing.ExchangePointId,
+        listing.Status,
+        listing.ViewsCount,
+        listing.ModerationComment,
+        listing.AuthorId,
+        author?.Name ?? string.Empty,
+        author?.Rating ?? 0m,
+        s3UrlHelper.BuildPublicUrl(author?.AvatarObjectKey),
+        listing.Images?
+            .OrderBy(i => i.SortOrder)
+            .Select(i => new ListingImageDto(
+                i.Id,
+                s3UrlHelper.BuildPublicUrl(i.OriginalObjectKey)!,
+                s3UrlHelper.BuildPublicUrl(i.ThumbnailObjectKey)!,
+                i.SortOrder))
+            .ToList() ?? [],
+        listing.CreatedAt,
+        listing.ExpiresAt
+    );
 }

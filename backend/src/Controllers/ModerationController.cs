@@ -13,44 +13,106 @@ namespace kind_closet.Controllers;
 
 [ApiController]
 [Route("api/v1/moderation")]
-[Authorize(Roles = "Moderator,Admin")] // Доступ только для модераторов
-public class ModerationController(AppDbContext db) : ControllerBase
+[Authorize(Roles = "Moderator,Admin")]
+public class ModerationController(AppDbContext db, IS3UrlHelper s3UrlHelper) : ControllerBase
 {
+    private static readonly ListingStatus[] ModerationQueueStatuses =
+    [
+        ListingStatus.OnModeration,
+        ListingStatus.Rejected,
+        ListingStatus.ChangesRequested
+    ];
+
     [HttpGet("listings")]
-    public async Task<IActionResult> GetListingsForModeration([FromQuery] ListingStatus status = ListingStatus.Draft, CancellationToken ct = default)
+    public async Task<ActionResult<List<ModerationListingDto>>> GetListingsForModeration(
+        [FromQuery] ListingStatus? status = null,
+        CancellationToken ct = default)
     {
-        var listings = await db.Listings
-            .Include(l => l.Author)
-            .Where(l => l.Status == status)
+        var query = db.Listings.AsNoTracking();
+
+        query = status.HasValue
+            ? query.Where(l => l.Status == status.Value)
+            : query.Where(l => ModerationQueueStatuses.Contains(l.Status));
+
+        var rawListings = await query
             .OrderBy(l => l.CreatedAt)
+            .Select(l => new
+            {
+                l.Id,
+                l.Title,
+                l.PostType,
+                l.Condition,
+                l.ExchangeFormat,
+                l.PointsPrice,
+                l.City,
+                l.Status,
+                ThumbnailKey = l.Images
+                    .OrderBy(i => i.SortOrder)
+                    .Select(i => i.ThumbnailObjectKey)
+                    .FirstOrDefault(),
+                l.CreatedAt,
+                l.AuthorId,
+                AuthorName = l.Author.Name,
+                l.ModerationComment
+            })
             .ToListAsync(ct);
-        return Ok(listings);
+
+        var result = rawListings
+            .Select(l => new ModerationListingDto(
+                l.Id,
+                l.Title,
+                l.PostType,
+                l.Condition,
+                l.ExchangeFormat,
+                l.PointsPrice,
+                l.City,
+                l.Status,
+                s3UrlHelper.BuildPublicUrl(l.ThumbnailKey),
+                l.CreatedAt,
+                l.AuthorId,
+                l.AuthorName,
+                l.ModerationComment))
+            .ToList();
+
+        return Ok(result);
     }
 
     [HttpPatch("listings/{id:guid}/approve")]
     public async Task<IActionResult> ApproveListing([FromRoute] Guid id, CancellationToken ct)
     {
         var listing = await db.Listings.FirstOrDefaultAsync(l => l.Id == id, ct);
-        if (listing == null) return NotFound();
+        if (listing is null) return NotFound();
 
-        listing.Status = ListingStatus.Published; // Перевод в общий каталог
+        var fsm = new ListingStateMachine(listing.Status);
+        if (!fsm.CanFire(ListingTrigger.Publish))
+            return Conflict($"Нельзя одобрить объявление в статусе '{listing.Status}'.");
+
+        listing.Status = fsm.Fire(ListingTrigger.Publish);
+        listing.ModerationComment = null;
         await db.SaveChangesAsync(ct);
         return Ok();
     }
 
     [HttpPatch("listings/{id:guid}/reject")]
-    public async Task<IActionResult> RejectListing([FromRoute] Guid id, [FromBody] RejectListingRequest request, CancellationToken ct)
+    public async Task<IActionResult> RejectListing(
+        [FromRoute] Guid id,
+        [FromBody] RejectListingRequest request,
+        CancellationToken ct)
     {
         var listing = await db.Listings.FirstOrDefaultAsync(l => l.Id == id, ct);
-        if (listing == null) return NotFound();
+        if (listing is null) return NotFound();
 
-        listing.Status = ListingStatus.Cancelled;
-        listing.ModerationComment = request.Reason;
-        
+        var fsm = new ListingStateMachine(listing.Status);
+        if (!fsm.CanFire(ListingTrigger.Reject))
+            return Conflict($"Нельзя отклонить объявление в статусе '{listing.Status}'.");
+
+        listing.Status = fsm.Fire(ListingTrigger.Reject);
+        listing.ModerationComment = request.Reason?.Trim();
+
         await db.SaveChangesAsync(ct);
         return Ok();
     }
-    
+
     [HttpPost("listings/{id:guid}/request-changes")]
     public async Task<IActionResult> RequestChanges(
         [FromRoute] Guid id,
@@ -114,7 +176,7 @@ public class ModerationController(AppDbContext db) : ControllerBase
             .Where(l => listingIds.Contains(l.Id))
             .ToDictionaryAsync(l => l.Id, ct);
 
-        var usersMap = await db.Users.AsNoTracking()
+        var usersMap = await db.Users.IgnoreQueryFilters().AsNoTracking()
             .Where(u => reporterIds.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, ct);
 
@@ -176,13 +238,16 @@ public class ModerationController(AppDbContext db) : ControllerBase
 
         if (decision == "Resolved" && request.CancelListing && listing is not null)
         {
-            listing.Status = ListingStatus.Cancelled;
+            var fsm = new ListingStateMachine(listing.Status);
+            if (fsm.CanFire(ListingTrigger.Cancel))
+                listing.Status = fsm.Fire(ListingTrigger.Cancel);
+
             listing.ModerationComment = complaint.ResolutionComment ?? "Снято с публикации по жалобе.";
         }
 
         await db.SaveChangesAsync(ct);
 
-        var reporter = await db.Users.AsNoTracking()
+        var reporter = await db.Users.IgnoreQueryFilters().AsNoTracking()
             .FirstOrDefaultAsync(u => u.Id == complaint.ReporterId, ct);
 
         return Ok(new ComplaintItemDto(
